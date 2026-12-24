@@ -1,7 +1,7 @@
 /* Package review on the task page: stage of each package, the review bar, read-only packages */
 .st.returned::before { background:var(--err); }
 .st.inspecting::before { background:var(--primary); }
-.st.accepting::before { background:#1e40af; }
+.st.accepting::before { background:#164e42; }
 .st.accepted::before { background:var(--ok); box-shadow:0 0 0 2px var(--ok-line); }
 .pkg-sub .i { color:var(--err); }
 .tc-counts.review { margin-top:8px; font-size:var(--fs-xs); color:var(--muted); }
@@ -11,7 +11,7 @@
 .review-bar .rb-icon { color:var(--muted); display:inline-flex; }
 .review-bar .rb-icon .i { width:22px; height:22px; }
 .review-bar.inspecting { border-left-color:var(--primary); }
-.review-bar.accepting { border-left-color:#1e40af; }
+.review-bar.accepting { border-left-color:#164e42; }
 .review-bar.accepted { border-left-color:var(--ok); background:var(--ok-soft); }
 .review-bar.returned { border-left-color:var(--err); background:var(--err-soft); }
 .rb-text { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-md); min-width:0; }

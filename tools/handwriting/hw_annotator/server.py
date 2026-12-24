@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from starlette.concurrency import run_in_threadpool
@@ -28,6 +28,7 @@ from .claude_engine import NotSignedIn, PlanLimit
 from .cropping import LineCutter
 from .export import export
 from .imaging import load_upright
+from .platform import PREFIX, Platform, PlatformDown
 from .store import STATUSES, Conflict, Store
 from .uploads import KEEP_FREE, MAX_UPLOAD, Uploader
 
@@ -51,18 +52,48 @@ HEADERS = {
 }
 
 
+def _platform_refusal(request: Request, platform: Platform) -> tuple[int, str] | None:
+    """The same as _refusal, inside Kraing: only people who are signed in there may enter, from any address."""
+    try:
+        user = platform.user(request.headers.get("cookie", ""))
+    except PlatformDown:
+        return 503, "Kraing is not answering. Check that all its parts are running"
+    if user is None:
+        return 401, "Please sign in"
+    request.state.user, request.state.owner = user["name"], user["manage"]
+    if not user["manage"] and not reviewer_may(request.method, request.scope["path"]):
+        return 403, "Your role cannot do this"
+    # A page of another website cannot set x-forwarded-host, nor leave out its own Origin
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+    origin = request.headers.get("origin")
+    if origin is not None and urlsplit(origin).netloc != host:
+        return 403, "Requests from other websites are not allowed"
+    return _bad_shape(request)
+
+
+def _bad_shape(request: Request) -> tuple[int, str] | None:
+    if request.scope["path"].startswith("/api/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return 403, "Requests from other websites are not allowed"
+    if request.method in ("POST", "PUT"):
+        length = request.headers.get("content-length", "0")
+        limit = MAX_UPLOAD if request.scope["path"] == "/api/upload" else MAX_BODY
+        if "transfer-encoding" in request.headers or not length.isdigit() or int(length) > limit:
+            return 413, "The request is too large"
+    return None
+
+
 def _refusal(request: Request, access: Access | None = None) -> tuple[int, str] | None:
-    """Why this request must not be served, or None. Also sets who is asking: request.state.user."""
+    """Why this request must not be served, or None. Also sets who is asking: request.state.user and .owner."""
     host = request.headers.get("host", "")
     name = urlsplit("//" + host).hostname
     # Cloudflare adds cf- headers: a request with them is from outside, whatever Host it names
     outside = any(h.startswith(("cf-", "x-forwarded-")) or h == "forwarded" for h in request.headers)
     scheme = "http"
     if name in LOCAL_NAMES and not outside:
-        request.state.user = OWNER
+        request.state.user, request.state.owner = OWNER, True
     elif access and name == access.host:
         try:
-            request.state.user = access.email(request.headers.get(HEADER))
+            request.state.user, request.state.owner = access.email(request.headers.get(HEADER)), False
         except NotAllowed as e:
             print(f"Refused a visitor: {e}", flush=True)
             return 403, "Your sign-in could not be checked. Open the link again and sign in."
@@ -74,14 +105,7 @@ def _refusal(request: Request, access: Access | None = None) -> tuple[int, str] 
     origin = request.headers.get("origin")
     if origin is not None and origin != f"{scheme}://{host}":
         return 403, "Requests from other websites are not allowed"
-    if request.url.path.startswith("/api/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
-        return 403, "Requests from other websites are not allowed"
-    if request.method in ("POST", "PUT"):
-        length = request.headers.get("content-length", "0")
-        limit = MAX_UPLOAD if request.scope["path"] == "/api/upload" else MAX_BODY
-        if "transfer-encoding" in request.headers or not length.isdigit() or int(length) > limit:
-            return 413, "The request is too large"
-    return None
+    return _bad_shape(request)
 
 
 def clean_marks(raw, n: int, width: int, height: int) -> list[dict]:
@@ -142,7 +166,7 @@ def _around(a: list[int], b: list[int]) -> list[int]:
 
 
 def create_app(store: Store, engine_factory, hf_api_factory=hub.default_api,
-               access: Access | None = None) -> FastAPI:
+               access: Access | None = None, platform: Platform | None = None) -> FastAPI:
     app = FastAPI(title="Khmer Handwriting Annotator", docs_url=None, redoc_url=None, openapi_url=None)
     state = {"engine": None, "job": {"running": False, "stopping": False, "waiting": None, "started": 0,
                                      "log": [], "counts": {}}}
@@ -157,11 +181,19 @@ def create_app(store: Store, engine_factory, hf_api_factory=hub.default_api,
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        bad = await run_in_threadpool(_refusal, request, access)
+        if platform:
+            bad = await run_in_threadpool(_platform_refusal, request, platform)
+            if bad and bad[0] == 401 and request.scope["path"] == "/":
+                return RedirectResponse("/login", 303)
+        else:
+            bad = await run_in_threadpool(_refusal, request, access)
         response = JSONResponse({"detail": bad[1]}, bad[0]) if bad else await call_next(request)
-        if response.status_code == 422 and request.state.user != OWNER:  # the details can name folders
+        if response.status_code == 422 and not request.state.owner:  # the details can name folders
             response = JSONResponse({"detail": "This page cannot be opened. Please tell the owner."}, 422)
         response.headers.update(HEADERS)
+        if platform:  # the page needs <base> to find its files below /handwriting/
+            response.headers["Content-Security-Policy"] = HEADERS["Content-Security-Policy"].replace(
+                "base-uri 'none'", "base-uri 'self'")
         if not request.url.path.startswith("/static/fonts/"):
             response.headers["Cache-Control"] = "no-cache"
         return response
@@ -217,12 +249,16 @@ def create_app(store: Store, engine_factory, hf_api_factory=hub.default_api,
 
     @app.get("/")
     def index():
+        if platform:
+            page = (STATIC / "index.html").read_text(encoding="utf-8")
+            page = page.replace("<head>", f'<head>\n<base href="{PREFIX}/">', 1).replace("<body>", '<body class="in-kraing">', 1)
+            return HTMLResponse(page)
         return FileResponse(STATIC / "index.html")
 
     @app.get("/api/me")
     def me(request: Request):
         user = request.state.user
-        return {"owner": user == OWNER, "name": _name(user)}
+        return {"owner": request.state.owner, "name": _name(user)}
 
     @app.post("/api/here")
     def i_am_here(request: Request, body: dict = Body(...)):

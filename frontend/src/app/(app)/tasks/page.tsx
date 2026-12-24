@@ -22,7 +22,7 @@ const SHOW: Record<string, { label: string; test: (t: TaskSummary) => boolean }>
 };
 
 export default function TasksPage() {
-  useCrumbs([["Workbench"], ["My Tasks"]]);
+  useCrumbs([["Speech"], ["My Tasks"]]);
   const { can, nameOf } = useSession();
   const { notify, askConfirm } = useNotify();
   const router = useRouter();

@@ -9,7 +9,7 @@ import { Icon } from "@/components/Icon";
 import { JobBox, useJob } from "@/components/JobBox";
 import { MembersDialog } from "@/components/MembersDialog";
 import { Pager } from "@/components/Pager";
-import { PackageView } from "@/components/task/PackageView";
+import { LangSelect, MODEL_HINT, PackageView, type AsrLang } from "@/components/task/PackageView";
 import { useNotify } from "@/components/notify";
 import { useCrumbs, useSession } from "@/components/session";
 import { api, download, getJson } from "@/lib/api";
@@ -30,7 +30,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
   const { notify } = useNotify();
   const router = useRouter();
   const [task, setTask] = useState<Task | null>(null);
-  useCrumbs(task ? [["Workbench"], ["My Tasks", "/tasks"], [task.name]] : [["Workbench"], ["My Tasks", "/tasks"], ["…"]]);
+  useCrumbs(task ? [["Speech"], ["My Tasks", "/tasks"], [task.name]] : [["Speech"], ["My Tasks", "/tasks"], ["…"]]);
 
   const reload = useCallback(() => getJson<Task>(`/api/tasks/${id}`).then(setTask), [id]);
   useEffect(() => {
@@ -55,6 +55,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
   const [cur, setCur] = useState(-1);
   const [taskStatus, setTaskStatus] = useState("");
   const [recRunning, setRecRunning] = useState(false);
+  const [recLang, setRecLang] = useState<AsrLang>("km");
   const recStop = useRef({ stop: false });
   const [members, setMembers] = useState(false), [pushing, setPushing] = useState(false), [sharing, setSharing] = useState(false);
   const [include, setInclude] = useState("accepted");
@@ -131,7 +132,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
       setTaskStatus(`Recognizing ${++k} / ${todo.length}: ${c.pkg}…`);
       p.state = "running"; p.error = ""; store.emit();
       try {
-        const j = await api(`/api/audios/${c.audio.id}/transcribe`, { start: p.start, end: p.end });
+        const j = await api(`/api/audios/${c.audio.id}/transcribe`, { start: p.start, end: p.end, lang: recLang });
         p.text = p.wordsText = j.text; p.words = j.words || null; p.state = "done";
         if (!p.normEdited) p.norm = j.text.trim() ? (await api("/api/text/normalize", { text: j.text })).normalized : "";
       } catch (e: any) {
@@ -142,7 +143,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
       store.markDirty(c);
       if (fatal) {
         setTaskStatus("Stopped — " + p.error);
-        notify("Recognition stopped: " + p.error + "\nCheck the model files in backend/models/Sota-ASR-Khmer-ONNX.", "error");
+        notify("Recognition stopped: " + p.error + "\n" + MODEL_HINT, "error");
         break;
       }
     }
@@ -257,6 +258,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
             disabled={!crops.some(c => inTab(c.seg, claimTab))} onClick={() => { const i = crops.findIndex(c => inTab(c.seg, claimTab)); if (i >= 0) { setTab(claimTab); setCur(i); } }}>
             <Icon name="file" /> Claim Package</button>}
           {acc.edit && can("asr.run") && !task.source && <>   {/* loaded data has its text: nothing to recognize */}
+            <LangSelect value={recLang} disabled={recRunning} onChange={setRecLang} />
             <button className="sec" title="Recognize every package that has no text yet" disabled={recRunning} onClick={recognizeAll}><Icon name="recognize" /> Recognize all</button>
             <button className="stop" disabled={!recRunning} onClick={() => { recStop.current.stop = true; setTaskStatus("Stopping after the current segment…"); }}><Icon name="stop" /> Stop</button>
           </>}

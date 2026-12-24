@@ -30,7 +30,7 @@ const isPicked = (it: Item) => ready(it) && (it.pick ?? isCut(it));   // what th
 let keySeq = 0;
 
 export default function UploadPage() {
-  useCrumbs([["Data"], ["Load Data"]]);
+  useCrumbs([["Speech data"], ["Load Data"]]);
   const [source, setSource] = useState<"audio" | "hub" | "folder">("audio");
   const { can } = useSession();
   const { notify, askConfirm } = useNotify();
@@ -331,7 +331,7 @@ function Thumb({ id }: { id: string | null }) {
       let max = 1;
       for (let k = 0; k < a.length; k++) max = Math.max(max, Math.abs(a[k]));
       g.clearRect(0, 0, w, h);
-      g.fillStyle = "#64748b";
+      g.fillStyle = "#5b6b65";
       for (let x = 0; x < w; x++) {
         const b = Math.floor(x / w * n), lo = a[2 * b], hi = a[2 * b + 1];
         const y1 = h / 2 - hi / max * (h / 2 - 2), y2 = h / 2 - lo / max * (h / 2 - 2);

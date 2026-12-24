@@ -1,7 +1,7 @@
 /* Account menu, members dialog, Users & Roles page */
 .me { position:relative; }
 .me-menu { position:absolute; right:0; top:44px; width:260px; background:var(--card); border:1px solid var(--border); border-radius:var(--r);
-           box-shadow:0 10px 30px rgba(15,23,42,.12); padding:6px; z-index:40; }
+           box-shadow:0 10px 30px rgba(16,40,32,.12); padding:6px; z-index:40; }
 .me-who { display:flex; flex-direction:column; gap:2px; padding:8px 10px 10px; border-bottom:1px solid var(--border); margin-bottom:4px; }
 .me-item { display:flex; width:100%; height:auto; justify-content:flex-start; text-align:left; background:none; color:var(--text-2); font-weight:400; padding:8px 10px; border:0; border-radius:var(--r-sm); text-decoration:none; }
 .me-item:hover, .me-item:hover:not(:disabled) { background:var(--hover); color:var(--text); }
@@ -23,12 +23,12 @@ dialog.confirm .fld input { width:100%; }
 .u-name { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
 .u-name .pill { font-size:var(--fs-xs); }
 .u-avatar { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:none;
-            font-size:var(--fs-xs); font-weight:600; color:#fff; background:#64748b; }
-.u-avatar.r-admin { background:#1e3a8a; }
-.u-avatar.r-manager { background:#2563eb; }
-.u-avatar.r-annotator { background:#3b82f6; }
-.u-avatar.r-inspector { background:#64748b; }
-.u-avatar.r-acceptor { background:#1e40af; }
+            font-size:var(--fs-xs); font-weight:600; color:#fff; background:#5b6b65; }
+.u-avatar.r-admin { background:#123f35; }
+.u-avatar.r-manager { background:#1d6b5b; }
+.u-avatar.r-annotator { background:#2e8b76; }
+.u-avatar.r-inspector { background:#5b6b65; }
+.u-avatar.r-acceptor { background:#164e42; }
 .u-fullname { width:100%; min-width:160px; border-color:transparent; background:transparent; }
 .u-fullname:hover { border-color:var(--border); }
 .u-fullname:focus { border-color:var(--primary); background:var(--card); }

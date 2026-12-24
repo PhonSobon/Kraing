@@ -1,7 +1,7 @@
 /* Dashboard (app/(app)/dashboard, components/dashboard): Projects and Team tabs.
    Chart colors: the validated categorical order (slots 1-5) on the card, light and dark. */
-.dash { --s1:#94a3b8; --s2:#dc2626; --s3:#93c5fd; --s4:#3b82f6; --s5:#1e3a8a; --s-none:var(--border); --d1:#93c5fd; --d2:#3b82f6; --d3:#1e3a8a; }
-:root[data-theme="dark"] .dash { --s1:#64748b; --s2:#ef4444; --s3:#1d4ed8; --s4:#3b82f6; --s5:#93c5fd; --d1:#1d4ed8; --d2:#3b82f6; --d3:#93c5fd; }
+.dash { --s1:#96a6a0; --s2:#b3261e; --s3:#8fc4b2; --s4:#2e8b76; --s5:#123f35; --s-none:var(--border); --d1:#8fc4b2; --d2:#2e8b76; --d3:#123f35; }
+:root[data-theme="dark"] .dash { --s1:#5b6b65; --s2:#ef4444; --s3:#175648; --s4:#2e8b76; --s5:#8fc4b2; --d1:#175648; --d2:#2e8b76; --d3:#8fc4b2; }
 
 /* header + tabs */
 .dash-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px 16px; margin-bottom:16px; }

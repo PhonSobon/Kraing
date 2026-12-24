@@ -7,12 +7,11 @@ venv/
 # Uploaded audio and generated crops
 data/
 
-# Model files are not ours to redistribute (preview license) - see backend/models/Sota-ASR-Khmer-ONNX/DOWNLOAD.txt
-backend/models/**/*.safetensors
-backend/models/Sota-ASR-Khmer-ONNX/*
-!backend/models/Sota-ASR-Khmer-ONNX/DOWNLOAD.txt
-backend/models/**/.cache/
-backend/models/**/.gitattributes
+# Web app
+node_modules/
+.next/
+*.tsbuildinfo
+
 .pytest_cache/
 
 # Local settings and editors

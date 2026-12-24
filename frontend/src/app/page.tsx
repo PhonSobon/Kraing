@@ -7,13 +7,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Logo } from "@/components/Logo";
+import { Book } from "@/components/Book";
+import { BrandName, Logo } from "@/components/Logo";
 import { ThemeSwitch } from "@/components/theme";
 import { Tilt } from "@/components/Tilt";
 import { Timeline } from "@/components/Timeline";
 import { getJson } from "@/lib/api";
 import { HOME as t } from "@/lib/home-text";
 import { ROLES } from "@/lib/roles";
+import { TOOLS } from "@/lib/tools";
 import type { Me } from "@/lib/types";
 
 const SECTIONS = ["features", "workflow", "team", "roles", "faq"] as const;
@@ -44,9 +46,9 @@ export default function Home() {
     return () => window.removeEventListener("keydown", esc);
   }, [menu]);
 
-  const enter = me ? (me.must_change ? "/change-password" : "/tasks") : "/login";
+  const enter = me ? (me.must_change ? "/change-password" : "/tools") : "/login";
   const enterLabel = me ? t.openWorkspace : t.signIn;
-  const brand = <span>Data Annotation<small>Speech Annotation</small></span>;
+  const brand = <BrandName />;
 
   return (
     <div className="lp">
@@ -85,6 +87,7 @@ export default function Home() {
                 {me !== undefined && <Link className="lp-btn lg" href={enter}>{enterLabel}</Link>}
                 <a className="lp-btn lg ghost" href="#workflow">{t.howItWorks}</a>
               </div>
+              <Book tools={TOOLS} quiet />
           </div>
         </section>
 

@@ -13,7 +13,7 @@
 .act-card.warn b { color:var(--run-text); }
 .act-card.err .i { background:var(--err-soft); color:var(--err); }
 .act-card.err b { color:var(--err); }
-.act-card.on { border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+.act-card.on { border-color:var(--primary); box-shadow:0 0 0 3px rgba(29,107,91,.15); }
 
 .act-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:16px; }
 .act-roles { display:flex; flex-wrap:wrap; gap:6px; }
@@ -33,10 +33,10 @@
 .act-detail { max-width:420px; color:var(--text-2); word-break:break-word; }
 .nowrap { white-space:nowrap; }
 .role-pill { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
-.role-pill::before { content:""; width:8px; height:8px; border-radius:50%; background:#94a3b8; }
-.role-pill.r-admin::before { background:#dc2626; } .role-pill.r-manager::before { background:#2563eb; }
-.role-pill.r-annotator::before { background:#60a5fa; } .role-pill.r-inspector::before { background:#64748b; }
-.role-pill.r-acceptor::before { background:#1e40af; }
+.role-pill::before { content:""; width:8px; height:8px; border-radius:50%; background:#96a6a0; }
+.role-pill.r-admin::before { background:#b3261e; } .role-pill.r-manager::before { background:#1d6b5b; }
+.role-pill.r-annotator::before { background:#5fb39b; } .role-pill.r-inspector::before { background:#5b6b65; }
+.role-pill.r-acceptor::before { background:#164e42; }
 
 /* Work Dashboard */
 .work-table { min-width:1150px; }
@@ -66,7 +66,7 @@
 .drp-clear:hover:not(:disabled) { background:var(--hover); color:var(--err); }
 .drp-clear .i { width:13px; height:13px; }
 .drp-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:60; display:flex; background:var(--card); border:1px solid var(--border);
-           border-radius:var(--r); box-shadow:0 14px 34px rgba(15,23,42,.16); overflow:hidden; }
+           border-radius:var(--r); box-shadow:0 14px 34px rgba(16,40,32,.16); overflow:hidden; }
 .drp-presets { display:flex; flex-direction:column; padding:8px; gap:2px; border-right:1px solid var(--border); background:var(--soft); min-width:130px; }
 .drp-presets button { justify-content:flex-start; height:32px; padding:0 10px; background:transparent; color:var(--text-2); border:0; font-weight:400; }
 .drp-presets button:hover:not(:disabled) { background:var(--card); color:var(--text); }

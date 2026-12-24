@@ -1,19 +1,26 @@
+/* Fonts are served by the app itself, so it also works without internet. All are under the SIL Open Font License. */
+@font-face { font-family:"Kantumruy Pro"; font-weight:400; font-display:swap; src:url(/fonts/KantumruyPro-400.ttf); }
+@font-face { font-family:"Kantumruy Pro"; font-weight:500 700; font-display:swap; src:url(/fonts/KantumruyPro-600.ttf); }
+@font-face { font-family:Moul; font-display:swap; src:url(/fonts/Moul.ttf); }
+@font-face { font-family:Fasthand; font-display:swap; src:url(/fonts/Fasthand.ttf); }
+
 /* Base: design tokens, typography, form controls, shared widgets.
    One type scale for every page: --fs-xs 12 (captions, badges, table heads) · --fs-md 14 (body, buttons, inputs,
    tables) · --fs-lg 16 (section and card titles) · --fs-xl 20 (page titles) · --fs-2xl 24 (big numbers).
    Controls are --h (36px) high, small ones --h-sm (30px). Corners: --r-sm 6 · --r 8 · --r-lg 12. */
 :root {
   color-scheme:light;
-  --bg:#f5f7fa; --card:#fff; --input:#fff; --text:#111827; --text-2:#374151; --muted:#6b7280; --faint:#9ca3af;
-  --border:#e5e7eb; --border-2:#d1d5db; --hover:#f3f4f6; --soft:#f9fafb; --glass:rgba(255,255,255,.92);
-  --primary:#2563eb; --primary-d:#1d4ed8; --primary-soft:#eff6ff; --primary-line:#bfdbfe; --primary-text:#1d4ed8;
-  --ok:#1d4ed8; --ok-soft:#dbeafe; --ok-text:#1e40af; --ok-line:#bfdbfe;            /* 3 colors: blue, slate, red */
-  --err:#dc2626; --err-soft:#fee2e2; --err-text:#b91c1c; --err-line:#fecaca;
-  --run:#64748b; --run-soft:#f1f5f9; --run-text:#334155; --run-line:#cbd5e1;
-  --violet:#1e3a8a; --violet-soft:#dbeafe; --violet-text:#1e3a8a; --indigo-soft:#eff6ff; --indigo-text:#1e40af;
+  --bg:#f1f5f2; --card:#fff; --input:#fff; --text:#1b2623; --text-2:#33423c; --muted:#5c6b65; --faint:#84938d;
+  --border:#dde6e1; --border-2:#c6d3cd; --hover:#edf2ef; --soft:#f7faf8; --glass:rgba(255,255,255,.92);
+  --primary:#1d6b5b; --primary-d:#175648; --primary-soft:#edf5f1; --primary-line:#b9d6cb; --primary-text:#175648;
+  --ok:#175648; --ok-soft:#d9eae3; --ok-text:#164e42; --ok-line:#b9d6cb;            /* 3 colors: green, slate, red */
+  --err:#b3261e; --err-soft:#fee2e2; --err-text:#b91c1c; --err-line:#fecaca;
+  --run:#5b6b65; --run-soft:#eef3f0; --run-text:#364a42; --run-line:#c8d5cf;
+  --violet:#123f35; --violet-soft:#d9eae3; --violet-text:#123f35; --indigo-soft:#edf5f1; --indigo-text:#164e42;
   --fs-xs:12px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px; --fs-2xl:24px;
   --h:36px; --h-sm:30px; --r-sm:6px; --r:8px; --r-lg:12px;
-  --shadow:0 1px 2px rgba(16,24,40,.05); --shadow-lg:0 12px 32px rgba(16,24,40,.14);
+  --shadow:0 1px 2px rgba(16,40,32,.05); --shadow-lg:0 12px 32px rgba(16,40,32,.14);
+  --mat:#164639; --mat-line:#2a6a5d; --orpiment:#f2c84b; --sheet:#fffefa; --ink:#20308a;   /* Kraing: the two kinds of page */
   --side-w:240px; --bar-h:56px;
   --tfs:16px;   /* annotation text size, chosen in the package view */
 }
@@ -21,22 +28,23 @@
    (components/theme.tsx). Only the tokens change; every page is written against them. */
 :root[data-theme="dark"] {
   color-scheme:dark;
-  --bg:#0b1120; --card:#111827; --input:#0f172a; --text:#e5e7eb; --text-2:#cbd5e1; --muted:#94a3b8; --faint:#64748b;
-  --border:#1f2a3b; --border-2:#334155; --hover:#1e293b; --soft:#0f172a; --glass:rgba(17,24,39,.85);
-  --primary:#3b82f6; --primary-d:#2563eb; --primary-soft:rgba(59,130,246,.15); --primary-line:rgba(96,165,250,.45); --primary-text:#93c5fd;
-  --ok:#60a5fa; --ok-soft:rgba(96,165,250,.16); --ok-text:#bfdbfe; --ok-line:rgba(96,165,250,.45);
+  --bg:#0d1613; --card:#1b2623; --input:#10201b; --text:#dde6e1; --text-2:#c8d5cf; --muted:#96a6a0; --faint:#5b6b65;
+  --border:#263630; --border-2:#364a42; --hover:#21312b; --soft:#10201b; --glass:rgba(27,38,35,.85);
+  --primary:#2e8b76; --primary-d:#1d6b5b; --primary-soft:rgba(46,139,118,.15); --primary-line:rgba(95,179,155,.45); --primary-text:#8fc4b2;
+  --ok:#5fb39b; --ok-soft:rgba(95,179,155,.16); --ok-text:#b9d6cb; --ok-line:rgba(95,179,155,.45);
   --err:#ef4444; --err-soft:rgba(239,68,68,.15); --err-text:#fca5a5; --err-line:rgba(248,113,113,.4);
-  --run:#94a3b8; --run-soft:rgba(148,163,184,.14); --run-text:#cbd5e1; --run-line:rgba(148,163,184,.4);
-  --violet:#1d4ed8; --violet-soft:rgba(59,130,246,.18); --violet-text:#93c5fd; --indigo-soft:rgba(59,130,246,.12); --indigo-text:#93c5fd;
+  --run:#96a6a0; --run-soft:rgba(150,166,160,.14); --run-text:#c8d5cf; --run-line:rgba(150,166,160,.4);
+  --violet:#175648; --violet-soft:rgba(46,139,118,.18); --violet-text:#8fc4b2; --indigo-soft:rgba(46,139,118,.12); --indigo-text:#8fc4b2;
   --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-lg:0 16px 40px rgba(0,0,0,.5);
 }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 html { -webkit-text-size-adjust:100%; }
-body { margin:0; font-family:Inter,"Noto Sans Khmer",system-ui,-apple-system,"Segoe UI",sans-serif; font-size:var(--fs-md);
+body { margin:0; font-family:"Kantumruy Pro","Khmer OS Siemreap",system-ui,-apple-system,"Segoe UI",sans-serif; font-size:var(--fs-md);
        line-height:1.5; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; }
 h1, h2, h3, h4 { line-height:1.3; color:var(--text); }
 b, strong { font-weight:600; }
+.moul { font-family:Moul,"Kantumruy Pro",serif; font-weight:400; line-height:1.9; }   /* the title script of Khmer inscriptions */
 a { color:var(--primary); }
 .muted { font-size:var(--fs-md); color:var(--muted); }
 .panel { background:var(--card); border:1px solid var(--border); border-radius:var(--r-lg); padding:20px; margin-bottom:16px; box-shadow:var(--shadow); }
@@ -51,9 +59,9 @@ input, select, textarea { font:inherit; font-size:var(--fs-md); color:var(--text
 input:not([type=checkbox]):not([type=radio]):not([type=range]), select { height:var(--h); }
 textarea { padding:8px 12px; line-height:1.6; }
 select { padding-right:30px; appearance:none; cursor:pointer;
-         background:var(--input) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; }
+         background:var(--input) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235c6b65' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; }
 input:hover, select:hover, textarea:hover { border-color:var(--faint); }
-input:focus, select:focus, textarea:focus { outline:0; border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+input:focus, select:focus, textarea:focus { outline:0; border-color:var(--primary); box-shadow:0 0 0 3px rgba(29,107,91,.15); }
 input:disabled, select:disabled, textarea:disabled { background:var(--soft); color:var(--muted); cursor:not-allowed; }
 input[type=checkbox], input[type=radio] { width:16px; height:16px; margin:0; accent-color:var(--primary); cursor:pointer; vertical-align:-3px; }
 input[type=search]::-webkit-search-cancel-button { cursor:pointer; }

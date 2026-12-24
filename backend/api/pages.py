@@ -10,5 +10,5 @@ def index():
     url = current_app.config.get("WEB_URL")
     if url:
         return redirect(url)
-    return jsonify(service="Khmer Audio Annotation Tool API", web="Run the web app in frontend/ (npm run dev) and open it",
+    return jsonify(service="Kraing API", web="Run the web app in frontend/ (npm run dev) and open it",
                    docs="docs/api.md")

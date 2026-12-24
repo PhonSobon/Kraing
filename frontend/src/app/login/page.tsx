@@ -8,7 +8,7 @@ import { Icon } from "@/components/Icon";
 import { api, getJson } from "@/lib/api";
 import type { Me } from "@/lib/types";
 
-const next = (u: Me) => u.must_change ? "/change-password" : "/tasks";
+const next = (u: Me) => u.must_change ? "/change-password" : "/tools";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,7 +20,7 @@ export default function LoginPage() {
   useEffect(() => {
     getJson<{ user: Me | null }>("/api/auth/me")
       .then(j => j.user ? router.replace(next(j.user)) : setReady(true))
-      .catch(() => { setReady(true); setErr("Cannot reach the server - is the Flask backend (backend/app.py) running?"); });
+      .catch(() => { setReady(true); setErr("Kraing is not answering: start Kraing again with start.bat."); });
   }, [router]);
 
   const submit = async (e: FormEvent) => {

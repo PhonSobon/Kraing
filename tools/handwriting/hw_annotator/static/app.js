@@ -52,6 +52,7 @@ async function api(method, url, body) {
     throw new Error(me.owner ? "The app is not answering. Check that it is still running in the terminal."
       : "The app is not answering. Your sign-in may have ended: open the link in a new tab and sign in, then come back here and click Save.");
   }
+  if (r.status === 401) location.href = "/login";  // signed out of the platform meanwhile
   if (!r.ok) {
     const d = (await r.json().catch(() => ({}))).detail;
     const err = new Error(typeof d === "string" ? d : `The app answered with error ${r.status}`);
@@ -63,7 +64,7 @@ async function api(method, url, body) {
 
 // ---------- page list & progress ----------
 async function loadList() {
-  const data = await api("GET", "/api/images");
+  const data = await api("GET", "api/images");
   items = data.items.map((it, k) => ({ ...it, n: k + 1 }));
   renderProgress();
   renderList();
@@ -99,7 +100,7 @@ function searchText() {
   if (!q || /^\d+$/.test(q)) return;  // a number is a page number
   searchText._t = setTimeout(async () => {
     try {
-      const r = await api("GET", "/api/search?q=" + encodeURIComponent(q));
+      const r = await api("GET", "api/search?q=" + encodeURIComponent(q));
       if (q !== $("search").value.trim().toLowerCase()) return;
       textHits = { q, ids: new Set(r.ids) };
       renderList();
@@ -150,7 +151,7 @@ async function open(id) {
   const ticket = ++opening;
   try {
     if (isDirty()) await save();
-    const next = await api("GET", "/api/annotation/" + enc(id));
+    const next = await api("GET", "api/annotation/" + enc(id));
     if (ticket !== opening) return;  // another page was chosen meanwhile
     if (isDirty()) await save();     // typed while the page was loading
     if (ticket !== opening) return;
@@ -177,7 +178,7 @@ function show(id, next) {
     ann.lines.forEach((_, i) => refreshCrop(i));
   };
   img.onerror = () => { if (mine === img) toast("The photo of this page cannot be shown.", { bad: true }); };
-  img.src = "/api/file/" + enc(id);
+  img.src = "api/file/" + enc(id);
   $("lines").scrollTop = 0;
   others = [];
   sayHere();
@@ -200,16 +201,16 @@ function save(status) {
     const body = { status: want, lines: page.lines, rev: page.rev };
     let saved;
     try {
-      saved = await api("PUT", "/api/annotation/" + enc(id), body);
+      saved = await api("PUT", "api/annotation/" + enc(id), body);
     } catch (e) {
       if (e.status !== 409) throw e;
       if (!confirm("Somebody else saved this page while you had it open, or you changed it in another tab.\n\nOK: keep your version and replace theirs. Cancel: load the other version.")) {
-        const other = await api("GET", "/api/annotation/" + enc(id));
+        const other = await api("GET", "api/annotation/" + enc(id));
         setStatus(id, other.status);
         if (page === ann) show(id, other);
         throw new Error("Loaded the other version of this page.");
       }
-      saved = await api("PUT", "/api/annotation/" + enc(id), { ...body, rev: undefined });
+      saved = await api("PUT", "api/annotation/" + enc(id), { ...body, rev: undefined });
     }
     // Keep `page.lines`: the text fields on screen write into those objects.
     Object.assign(page, { status: saved.status, rev: saved.rev, error: saved.error, note: saved.note, reviewed_by: saved.reviewed_by });
@@ -274,7 +275,7 @@ function undo() {
 async function sayHere() {
   const id = current;
   try {
-    const r = await api("POST", "/api/here", { image: id });
+    const r = await api("POST", "api/here", { image: id });
     busyPages = new Set(r.busy);
     if (id !== current) return;
     others = r.others;
@@ -298,7 +299,7 @@ async function draftWithClaude() {
   try {
     if (isDirty()) await save();
     const before = JSON.stringify(page.lines);
-    const res = await api("POST", "/api/auto/" + enc(id));
+    const res = await api("POST", "api/auto/" + enc(id));
     setStatus(id, res.status);
     if (page === ann && !res.error) {
       const typed = isDirty();
@@ -349,7 +350,7 @@ async function pollJob() {
   let shown = 0;
   try {
     for (;;) {
-      const j = await api("GET", "/api/job");
+      const j = await api("GET", "api/job");
       if (!j.running) {
         $("job").hidden = true;
         await loadList();
@@ -377,7 +378,7 @@ async function pollJob() {
     $("btnBatch").disabled = false;
   }
 }
-$("btnStop").onclick = () => { $("btnStop").disabled = true; api("POST", "/api/auto-stop").catch(complain); };
+$("btnStop").onclick = () => { $("btnStop").disabled = true; api("POST", "api/auto-stop").catch(complain); };
 
 // ---------- dialogs ----------
 function ask(dialog) {
@@ -408,7 +409,7 @@ $("uploadForm").onsubmit = async (e) => {
     if (asking) return;
     asking = true;
     const mine = k;
-    const s = await api("GET", "/api/upload").catch(() => null);
+    const s = await api("GET", "api/upload").catch(() => null);
     asking = false;
     if (s && uploading && mine === k) tell(s.pages);
   }, 1000);
@@ -417,8 +418,8 @@ $("uploadForm").onsubmit = async (e) => {
     tell(0);
     try {
       if (!f.size) throw new Error(`${f.name}: the file is empty, or it is a folder. Put a folder in a ZIP file first`);
-      if (f.size > 2e9) throw new Error(`${f.name}: the file is larger than 2 GB. Split it into smaller files`);
-      const r = await api("POST", "/api/upload?name=" + encodeURIComponent(f.name), f);
+      if (f.size > 1e9) throw new Error(`${f.name}: the file is larger than 1 GB. Split it into smaller files`);
+      const r = await api("POST", "api/upload?name=" + encodeURIComponent(f.name), f);
       added.push(...r.added);
       same += r.duplicates;
       problems.push(...r.problems);
@@ -461,7 +462,7 @@ $("batchDialog").addEventListener("close", async () => {
   if ($("batchDialog").returnValue !== "ok") return;
   try {
     const all = $("batchDialog").querySelector('input[name="howmany"]:checked').value === "all";
-    await api("POST", "/api/auto-batch?" + (all ? "every=true" : "limit=" + $("batchLimit").valueAsNumber) + "&sort=" + $("batchSort").checked);
+    await api("POST", "api/auto-batch?" + (all ? "every=true" : "limit=" + $("batchLimit").valueAsNumber) + "&sort=" + $("batchSort").checked);
     pollJob();
   } catch (e) { complain(e); }
 });
@@ -473,7 +474,7 @@ $("exportDialog").addEventListener("close", async () => {
   const all = d.querySelector('input[name="scope"]:checked').value === "all";
   try {
     if (isDirty()) await save();
-    const r = await api("POST", "/api/export?include_auto=" + all);
+    const r = await api("POST", "api/export?include_auto=" + all);
     if (r.lines) toast(`Exported ${plural(r.lines, "line")} from ${plural(r.pages, "page")} to\n${r.out}`, { ms: 7000 });
     else toast("Nothing to export yet: no page is marked reviewed.", { bad: true });
   } catch (e) { complain(e); }
@@ -488,7 +489,7 @@ $("moveDialog").addEventListener("close", async () => {
     if (isDirty()) await save();
     const list = visible(), k = list.findIndex((i) => i.id === id);
     const next = (list[k + 1] || list[k - 1] || items.find((i) => i.id !== id))?.id;
-    await api("POST", "/api/move-out/" + enc(id), { folder: d.querySelector('input[name="folder"]:checked').value });
+    await api("POST", "api/move-out/" + enc(id), { folder: d.querySelector('input[name="folder"]:checked').value });
     await loadList();
     if (!next) return location.reload();  // that was the only page
     if (current === id) await open(next);
@@ -499,7 +500,7 @@ $("moveDialog").addEventListener("close", async () => {
 let removed = [];
 $("btnRemoved").onclick = async () => {
   try {
-    removed = (await api("GET", "/api/removed")).items;
+    removed = (await api("GET", "api/removed")).items;
     $("removedNote").textContent = "";
     renderRemoved();
     ask($("removedDialog"));
@@ -512,7 +513,7 @@ function renderRemoved() {
     const li = document.createElement("li"), im = document.createElement("img"), b = document.createElement("button");
     const name = r.id.split("/").pop();
     im.loading = "lazy";  // there can be hundreds
-    im.src = "/api/thumb/" + enc(r.id);
+    im.src = "api/thumb/" + enc(r.id);
     im.alt = im.title = name;
     b.className = "btn";
     b.textContent = "Bring back";
@@ -520,7 +521,7 @@ function renderRemoved() {
     b.onclick = async () => {
       b.disabled = true;
       try {
-        const back = await api("POST", "/api/bring-back/" + enc(r.id));
+        const back = await api("POST", "api/bring-back/" + enc(r.id));
         removed = removed.filter((x) => x !== r);
         li.remove();
         await loadList();
@@ -546,7 +547,7 @@ async function hubCheck() {
   $("hubError").hidden = true;
   try {
     if (isDirty()) await save();
-    const h = await api("GET", "/api/hub");
+    const h = await api("GET", "api/hub");
     if (!h.signed_in) {
       $("hubReason").textContent = h.reason;
       return hubStep("hubSignIn");
@@ -591,7 +592,7 @@ $("hubTokenForm").onsubmit = async (e) => {
   b.disabled = true;
   b.textContent = "Checking…";
   try {
-    await api("POST", "/api/hub/token", { token: $("hubToken").value });
+    await api("POST", "api/hub/token", { token: $("hubToken").value });
     $("hubToken").value = "";
     $("hubRepo").value = "";  // the new token may belong to another account
     await hubCheck();
@@ -611,7 +612,7 @@ $("hubCheck").onclick = async () => {
   push.dataset.busy = "1";
   b.textContent = "Checking…";
   try {
-    const r = await api("POST", "/api/hub/check", { repo_id: $("hubRepo").value });
+    const r = await api("POST", "api/hub/check", { repo_id: $("hubRepo").value });
     $("hubCheckText").textContent = `Ready to push: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}, ${plural(r.files, "Parquet file")}, ${(r.bytes / 1e6).toFixed(1)} MB. Every line was read back correctly.`;
     $("hubNotes").replaceChildren(...r.notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
     $("hubReadme").textContent = r.readme;
@@ -636,7 +637,7 @@ $("hubForm").onsubmit = async (e) => {
   $("hubCheck").disabled = true;
   b.textContent = "Uploading…";
   try {
-    const r = await api("POST", "/api/hub/push", body);
+    const r = await api("POST", "api/hub/push", body);
     $("hubDoneText").textContent = `${r.private ? "Pushed privately" : "Published"}: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}.`;
     $("hubLink").href = r.url;
     $("hubLink").textContent = r.url;
@@ -704,7 +705,7 @@ function requestCrops() {
     if (drag) return requestCrops();
     const key = cropKey();
     try {
-      const r = await api("POST", "/api/crops/" + enc(current), { lines: ann.lines.map((l) => ({ ...l, text: "" })) });
+      const r = await api("POST", "api/crops/" + enc(current), { lines: ann.lines.map((l) => ({ ...l, text: "" })) });
       const images = await Promise.all(r.crops.map(async (src) => { const im = new Image(); im.src = src; await im.decode(); return im; }));
       if (key !== cropKey()) return;  // changed again meanwhile; a newer request is on its way
       clean = { key, images, places: r.places, views: r.views };
@@ -1234,7 +1235,7 @@ window.addEventListener("beforeunload", (e) => { if (isDirty() || uploading) { e
 
 (async () => {
   try {
-    me = await api("GET", "/api/me").catch((e) => {
+    me = await api("GET", "api/me").catch((e) => {
       if (e.status === 404) return me;  // the app was updated but not started again yet
       throw e;
     });
@@ -1248,6 +1249,6 @@ window.addEventListener("beforeunload", (e) => { if (isDirty() || uploading) { e
     if (!first) return toast("No photos yet. Click Upload to add images, PDF or ZIP files.", { bad: true, ms: 10000 });
     await open(first.id);
     document.fonts?.ready.then(() => { autosizeAll(); draw(); });
-    if (me.owner && (await api("GET", "/api/job")).running) pollJob();
+    if (me.owner && (await api("GET", "api/job")).running) pollJob();
   } catch (e) { complain(e); }
 })();

@@ -1,6 +1,7 @@
 flask
 pydub
 numpy
+kiri-asr @ git+https://github.com/mrrtmob/kiri-asr.git@ace80d5970b4e07a141a242e000e907b85ff41a4
 onnxruntime
 khmercut
 huggingface_hub

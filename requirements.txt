@@ -1,0 +1,3 @@
+# Everything Kraing needs in one Python environment
+-r backend/requirements.txt
+-r tools/handwriting/requirements.txt

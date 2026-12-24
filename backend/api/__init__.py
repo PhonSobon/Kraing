@@ -1,6 +1,6 @@
-"""Khmer ASR annotation tool - Flask backend (JSON API; the web UI is the Next.js app in frontend/).
+"""Kraing - Flask backend: sign-in for every tool, and the speech tool (JSON API; the web UI is the Next.js app in frontend/).
 
-Upload audio, split it into segments on one timeline, transcribe each segment with the local Sota-ASR-Khmer-ONNX
+Upload audio, split it into segments on one timeline, transcribe each segment with the local kiri-asr
 model, have the packages checked (one review step), and export a WAV + metadata.json dataset. Imported Hugging
 Face datasets are cleaned the same way. Every feature is a package with its logic and its routes:
 

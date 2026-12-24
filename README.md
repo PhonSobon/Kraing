@@ -1,9 +1,45 @@
-# Khmer Audio Annotation Tool
+# Kraing (ក្រាំង)
 
-An open-source web tool for building and cleaning **Khmer speech datasets** for automatic speech recognition (ASR). It runs on your own computer, transcribes Khmer speech with a local model (no API key, no cloud service), and exports training-ready data as WAV + JSON or straight to the [Hugging Face Hub](https://huggingface.co/datasets).
+**One application for making Khmer language data.** Its tools share one sign-in, one team and one look:
+
+| Tool | What it does |
+|---|---|
+| **Speech** (សំឡេង) | Cut recordings into clips, let [kiri-asr](https://github.com/mrrtmob/kiri-asr) write a first text on your own computer, correct and review it, export WAV + JSON or push to Hugging Face. Also cleans existing Hugging Face speech datasets |
+| **Handwriting** (អក្សរដៃ) | Upload photos, PDF or ZIP files, let Claude find and read every line, correct and review it, export or push to Hugging Face. See its [own guide](tools/handwriting/README.md) |
+
+A *kraing* is a Khmer manuscript book made of one long folded sheet. Each tool here is one fold, and more can be added.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+
+## Start on Windows
+
+Install [Python](https://www.python.org/downloads/), [Node.js](https://nodejs.org/) 20 or newer, [Git](https://git-scm.com) and
+[FFmpeg](https://ffmpeg.org/download.html). For handwriting drafts, also install
+[Claude Code](https://claude.com/claude-code) and sign in once. Then:
+
+1. Download this project and double-click **`start.bat`**. The first start installs everything, which takes several minutes.
+2. It makes a `.env` file. Your user name is `admin`; the password is the line `ADMIN_PASSWORD` in that file.
+3. The browser opens **http://localhost:3000**. Sign in and choose a tool.
+
+On macOS or Linux: `python3 -m venv .venv && .venv/bin/python kraing.py`.
+
+To use your own folder of handwriting photos, set `IMAGES_DIR` in `.env` (and `HANDWRITING_WORK` for an existing `workspace` folder).
+
+### Who may do what with handwriting
+
+Administrators and project managers can do everything. Annotators and reviewers can correct and review pages; uploading, running
+drafts, exporting and pushing are for managers only.
+
+### Add another tool
+
+1. Add one entry to [`frontend/src/lib/tools.ts`](frontend/src/lib/tools.ts) (and, if you like, a sample picture in `components/Book.tsx`).
+   It then shows on the tools page and the home page. Add its pages to the menu in `components/Shell.tsx`.
+2. A tool that is a program of its own also gets a line in `rewrites()` of `frontend/next.config.ts` and in `parts` of `kraing.py`.
+   It can ask `/api/auth/me` who is signed in, as [`tools/handwriting/hw_annotator/platform.py`](tools/handwriting/hw_annotator/platform.py) does.
+3. Permissions are in `backend/api/auth/roles.py`.
+
+# The speech tool
 
 It covers two jobs:
 
@@ -22,7 +58,7 @@ It covers two jobs:
 - Waveform cut editor: fixed-length cuts (10 / 20 / 30 s), drag to crop, move boundaries (snapping to pauses), merge, skip, undo / redo, zoom.
 - Work is organised in **tasks** and **packages**, with Todo / Processed tabs, annotator tracking and duration statistics.
 - Dialogue support: cut a package into speaker turns, with a role per segment, speaker details (age group, gender, native speaker) and recording details (accent, domain, speech style, background sound, code switching …).
-- **Local Khmer ASR** drafts the text: [muyleanging/Sota-ASR-Khmer-ONNX](https://huggingface.co/muyleanging/Sota-ASR-Khmer-ONNX) runs on your CPU with ONNX Runtime.
+- **Local speech recognition** drafts the text: [kiri-asr](https://github.com/mrrtmob/kiri-asr) runs on your CPU, for Khmer (also mixed with English) or English only.
 - **Normalized text** for training, made automatically: Khmer word segmentation with [khmercut](https://github.com/seanghay/khmercut), Khmer digits written 0-9, zero-width spaces removed. You can correct it by hand.
 - Autosave: close the browser and continue later.
 
@@ -37,9 +73,9 @@ It covers two jobs:
 - ZIP with `wavs/` + `metadata.json`.
 - Push to the Hugging Face Hub as parquet, to your own repo or as a pull request. **Many tasks or batches can be pushed to the same repo**: each one writes its own files, and the dataset card keeps a table of everything pushed.
 
-## Quick start
+## Run the parts yourself
 
-The tool has two parts, each in its own folder: a **Flask API** (Python, `backend/`) that stores everything in
+`start.bat` does all of this for you. The speech tool has two parts, each in its own folder: a **Flask API** (Python, `backend/`) that stores everything in
 **PostgreSQL**, and a **Next.js web app** (`frontend/`) that the browser opens. You can run it **with Docker**
 (easiest: one command) or **with Python and Node.js** directly (best while developing).
 
@@ -70,8 +106,8 @@ docker compose down             # stop (your data stays in Docker volumes)
 - The database, the uploaded audio (`/data`) and the downloaded model (`/hf-cache`) are kept in Docker volumes
   (`pgdata`, `appdata`, `hfcache`), so they survive `docker compose down` and rebuilds. `docker compose down -v`
   deletes them.
-- If you downloaded the model into `backend/models/Sota-ASR-Khmer-ONNX` (see [Model files](#model-files)), the
-  container uses it; otherwise it downloads the model (about 33 MB) the first time you transcribe.
+- The speech model (about 265 MB) is downloaded the first time you transcribe.
+- Docker runs the speech tool only. The handwriting tool uses the `claude` command of your computer, so start it with `start.bat`.
 - Another port for the web app: `WEB_PORT=8080` in `.env`.
 - **PostgreSQL already installed on your computer** (port 5432)? Use it instead of the `db` container, with the
   same data as the Python run: in `.env` set `COMPOSE_PROFILES=` (empty),
@@ -81,8 +117,7 @@ docker compose down             # stop (your data stays in Docker volumes)
 ### Option B: run with Python and Node.js
 
 **Requirements:** Python 3.10 or newer, [Node.js](https://nodejs.org/) 20 or newer, PostgreSQL 14 or newer (or
-Docker for the database only), and [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`. No GPU is needed: the
-model is small (26M parameters) and runs on the CPU.
+Docker for the database only), and [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`. No GPU is needed.
 
 **2. PostgreSQL.** Either start only the database container of `docker-compose.yml` (it uses the `POSTGRES_*` values
 of `.env`):
@@ -122,23 +157,14 @@ cd backend
 flask --app app import-json
 ```
 
-### Model files
+### The speech model
 
-The model files (`encoder.int8.onnx`, `decoder.int8.onnx`, `tokens.json`, about 33 MB) are not stored in this
-repository: the model has a preview license that does not allow redistribution. Either:
-
-- **Do nothing:** the app downloads the model from Hugging Face the first time you transcribe, or
-- **Download them once into the project** (works offline afterwards), from the `backend/` folder:
-
-  ```bash
-  python -c "from huggingface_hub import snapshot_download; snapshot_download('muyleanging/Sota-ASR-Khmer-ONNX', allow_patterns=['*.int8.onnx', 'tokens.json', 'README.md', 'LICENSE'], local_dir='models/Sota-ASR-Khmer-ONNX')"
-  ```
-
-To use another copy, set `ASR_MODEL` to a Hugging Face repo id or to a folder with `encoder.int8.onnx`, `decoder.int8.onnx` and `tokens.json`.
+kiri-asr is downloaded from Hugging Face (about 265 MB) the first time you transcribe, and works offline after that. The version is fixed in
+`backend/api/config.py`, so results do not change by themselves. English only is a second download, the first time you choose it.
 
 ## Users and roles
 
-There is no sign-up: everyone signs in with an account the administrator made. The administrator comes from `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD` in `.env`; it is created at start-up and its password can only be changed there (then restart). The administrator adds the other users under **Administration → Users & Roles** with a **default password**; managers, annotators, reviewers and viewers must choose their own password the first time they sign in. **Administration → Activity & Status** shows every user's status (online, never signed in, still on the default password, deactivated), who worked today and who did not, and the full activity log. The **Team** tab of **Workbench → Dashboard** (administrators) shows what each user produced in a period (all time, today, 7 / 30 days or chosen dates): hours annotated, packages completed and in progress, how many times their packages were returned (errors) and how many were accepted, the reviews they made, and the dataset clips they accepted or rejected. Every password must be **8 to 12 characters** with an upper-case letter, a lower-case letter, a number and a special character (such as `! @ # $ %`), no spaces, and must not contain the user name.
+There is no sign-up: everyone signs in with an account the administrator made. The administrator comes from `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD` in `.env`; it is created at start-up and its password can only be changed there (then restart). The administrator adds the other users under **Administration → Users & Roles** with a **default password**; managers, annotators, reviewers and viewers must choose their own password the first time they sign in. **Administration → Activity & Status** shows every user's status (online, never signed in, still on the default password, deactivated), who worked today and who did not, and the full activity log. The **Team** tab of **Speech → Dashboard** (administrators) shows what each user produced in a period (all time, today, 7 / 30 days or chosen dates): hours annotated, packages completed and in progress, how many times their packages were returned (errors) and how many were accepted, the reviews they made, and the dataset clips they accepted or rejected. Every password must be **8 to 12 characters** with an upper-case letter, a lower-case letter, a number and a special character (such as `! @ # $ %`), no spaces, and must not contain the user name.
 
 | Role | What it can do |
 |---|---|
@@ -203,7 +229,8 @@ variables set in the real environment win over the file. `.env` is not committed
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATABASE_URL` | SQLite file `data/app.db` | The database: `postgresql://user:password@host:5432/dbname`. Without it a SQLite file is used (fine for one person trying the tool) |
-| `ASR_MODEL` | `backend/models/Sota-ASR-Khmer-ONNX` if the files are there, else the Hugging Face repo | The ASR model |
+| `ASR_MODEL` | `kiritts/kiri-asr-medium` | The speech model: another kiri-asr model as a Hugging Face repo id or a folder |
+| `IMAGES_DIR` / `HANDWRITING_WORK` | `data/handwriting` / `data/handwriting_work` | Handwriting: the photos, and the reviewed text |
 | `ASR_DATA_DIR` | `data/` | Where the audio files and dataset clips are stored (everything else is in the database) |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / (none, required) | The administrator: made at start-up and kept in step with these values (its password cannot be changed in the app) |
 | `SECRET_KEY` | made once in `data/secret_key` | Signs the login cookies. Set the same value on every server behind a load balancer |
@@ -214,8 +241,8 @@ variables set in the real environment win over the file. `.env` is not committed
 | `WEB_URL` | (none) | The web app's address; opening the API's `/` in a browser goes there |
 | `FLASK_DEBUG` | `0` | `1` turns on the Flask debugger (only on your own computer) |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` / `POSTGRES_PORT` | | Used by `docker-compose.yml` to create the database container |
-| `WEB_PORT` | `3000` | Docker: the port of the web app on your computer |
-| `DOCKER_ASR_MODEL` | (empty) | Docker: `ASR_MODEL` inside the container (a path below `/app/models` or a Hugging Face repo id) |
+| `WEB_PORT` | `3000` | The port of the web app on your computer |
+| `DOCKER_ASR_MODEL` | (empty) | Docker: `ASR_MODEL` inside the container (a Hugging Face repo id) |
 
 The web app has its own `frontend/.env.local` (see [frontend/.env.example](frontend/.env.example)): `API_URL`, where the Flask API
 listens (default `http://127.0.0.1:5100`). The browser only talks to the web app, which forwards `/api/*` to Flask,
@@ -236,6 +263,9 @@ The code is organised by feature: each backend package holds its logic and its H
 page per screen and shared components.
 
 ```
+start.bat, kraing.py        Start all tools together
+tools/handwriting/          The handwriting tool (FastAPI), with its own guide and tests
+tests/                      All parts together in a real browser
 .env.example                Settings template (copy to .env), used by both Python and Docker
 docker-compose.yml          Docker: PostgreSQL + backend + frontend (or only `db`)
 backend/                    Flask JSON API (Python)
@@ -254,7 +284,7 @@ backend/                    Flask JSON API (Python)
 │   │   ├── guard.py        Logged-in user, permission checks, wrong-password limit
 │   │   ├── activity.py     Activity log and user status
 │   │   └── routes.py       /api/auth/* (sign in, password), /api/users and /api/activity (admin)
-│   ├── asr/                Sota-ASR-Khmer-ONNX with ONNX Runtime, model loader, /transcribe
+│   ├── asr/                kiri-asr: model loader, /transcribe
 │   ├── annotation/         Workflow 1: Upload & Crop, tasks, packages
 │   │   ├── audios.py, tasks.py  Audio and tasks, members, access
 │   │   ├── review.py       Package review: annotating -> review -> accepted
@@ -264,13 +294,12 @@ backend/                    Flask JSON API (Python)
 │       ├── datasets.py     Imported batches, review, members
 │       ├── quality.py      CER and audio / text checks
 │       └── routes.py
-├── tests/                  pytest (SQLite per test, or TEST_DATABASE_URL=postgresql://...; ASR and Hub mocked)
-└── models/                 Where the model files go (downloaded separately)
+└── tests/                  pytest (SQLite per test, or TEST_DATABASE_URL=postgresql://...; ASR and Hub mocked)
 frontend/                   Next.js web app (TypeScript, App Router)
 ├── Dockerfile              Frontend image (standalone Next.js server)
-├── next.config.ts          Forwards /api/* to the Flask API (API_URL)
+├── next.config.ts          Forwards /api/* to Flask (API_URL) and /handwriting to its tool (HANDWRITING_URL)
 └── src/
-    ├── app/                login/, and behind the login (app)/: tasks/, tasks/[id]/, upload/,
+    ├── app/                login/, and behind the login (app)/: tools/, tasks/, tasks/[id]/, upload/,
     │                       datasets/, datasets/[id]/, users/
     ├── components/         Shell (menu, header), session (user, permissions), notify, dialogs,
     │                       CutEditorPanel, task/ (package view, review bar)
@@ -292,39 +321,25 @@ cd backend
 pip install -r requirements-dev.txt
 python -m pytest                                   # SQLite
 TEST_DATABASE_URL=postgresql://... python -m pytest  # on PostgreSQL (an empty test database: its tables are dropped)
-cd frontend && npm run typecheck && npm run build
+cd ../tools/handwriting && python -m pytest          # the handwriting tool
+cd ../../frontend && npm run typecheck && npm run build
+cd .. && python -m pytest tests                    # everything together (stop Kraing first)
 ```
 
-## About the model
+## About the speech model
 
-[muyleanging/Sota-ASR-Khmer-ONNX](https://huggingface.co/muyleanging/Sota-ASR-Khmer-ONNX) (Sota, សោតៈ) is a
-26M-parameter Khmer speech-recognition model trained from scratch, published as int8 ONNX files:
-
-- **Encoder:** a Conformer (two stride-2 convolutions, then 12 blocks of 256 dim with rotary attention); the 80-bin
-  log-Mel front end is inside the ONNX graph, so it takes raw 16 kHz audio.
-- **Heads:** a CTC head and a 3-layer attention decoder; 3,402 tokens (Khmer characters and clusters, plus Latin).
-- **Decoding** (as in the model's `sota_infer.py`): a CTC greedy draft, then 5-beam attention decoding rescored with
-  CTC (0.7 decoder + 0.3 CTC) and length guards. Audio longer than 15 s is cut at the quietest point between 8 s and 15 s.
-
-The model card reports 3.40% CER with beam search (3.62% CTC greedy) on its own held-out test set. It is an early
-preview: noisy audio, phone calls and Khmer-English mixing are not measured.
-
-`backend/api/asr/sota_asr.py` runs the two ONNX files with ONNX Runtime (no PyTorch). It also gets word times for the
-editor from a CTC forced alignment of the final tokens, and splits words with khmercut.
+[kiri-asr](https://github.com/mrrtmob/kiri-asr) by KiriTTS runs on the CPU with ONNX Runtime and gives word times, which the editor uses.
+Its code is Apache-2.0. **The model, [kiritts/kiri-asr-medium](https://huggingface.co/kiritts/kiri-asr-medium), is CC BY-NC 4.0: a Community
+Edition for personal use and research, not for commercial use.** For commercial use, ask [KiriTTS](https://kiritts.com).
 
 ## References
 
-**Models and code**
-- Sota-ASR-Khmer-ONNX: https://huggingface.co/muyleanging/Sota-ASR-Khmer-ONNX
 - ONNX Runtime: https://onnxruntime.ai/
 - khmercut (Khmer word segmentation, by Seanghay Yath): https://github.com/seanghay/khmercut
 
-**Papers**
-- Gulati, A., et al. (2020). *Conformer: Convolution-augmented Transformer for Speech Recognition.* Interspeech 2020. https://arxiv.org/abs/2005.08100
-- Graves, A., Fernández, S., Gomez, F., & Schmidhuber, J. (2006). *Connectionist Temporal Classification: Labelling Unsegmented Sequence Data with Recurrent Neural Networks.* ICML 2006.
-- Watanabe, S., Hori, T., Kim, S., Hershey, J. R., & Hayashi, T. (2017). *Hybrid CTC/Attention Architecture for End-to-End Speech Recognition.* IEEE JSTSP. 
+**Libraries:** [Flask](https://flask.palletsprojects.com/) · [ONNX Runtime](https://onnxruntime.ai/) · [huggingface_hub](https://github.com/huggingface/huggingface_hub) · [PyArrow](https://arrow.apache.org/docs/python/) · [pydub](https://github.com/jiaaro/pydub) · [soundfile](https://github.com/bastibe/python-soundfile) · [soxr](https://github.com/dofuuz/python-soxr) · [NumPy](https://numpy.org/) · [PyYAML](https://pyyaml.org/) · [khmercut](https://github.com/seanghay/khmercut)
 
-**Libraries:** [Flask](https://flask.palletsprojects.com/) · [ONNX Runtime](https://onnxruntime.ai/) · [huggingface_hub](https://github.com/huggingface/huggingface_hub) · [PyArrow](https://arrow.apache.org/docs/python/) · [pydub](https://github.com/jiaaro/pydub) · [soundfile](https://github.com/bastibe/python-soundfile) · [soxr](https://github.com/dofuuz/python-soxr) · [NumPy](https://numpy.org/) · [PyYAML](https://pyyaml.org/) · [khmercut](https://github.com/seanghay/khmercut) · [Noto Sans Khmer](https://fonts.google.com/noto/specimen/Noto+Sans+Khmer)
+**Fonts** (SIL Open Font License): Kantumruy Pro, Moul, Fasthand, Noto Serif Khmer
 
 ## Author
 
@@ -332,8 +347,8 @@ editor from a CTC forced alignment of the final tokens, and splits words with kh
 
 ## Acknowledgements
 
-Thanks to **Ing Muyleang** for training and publishing the Sota Khmer model, and to **Seanghay Yath** for khmercut and Khmer speech datasets.
+Thanks to **KiriTTS** for kiri-asr, and to **Seanghay Yath** for khmercut and Khmer speech datasets.
 
 ## License
 
-[MIT](LICENSE) © 2026 Phon Sobon. The ASR model is published separately by its author under its own preview license (personal use, evaluation and research; no redistribution).
+[MIT](LICENSE) © 2026 Phon Sobon. The speech model is published by KiriTTS under CC BY-NC 4.0 (non-commercial).

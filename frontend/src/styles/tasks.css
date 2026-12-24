@@ -12,7 +12,7 @@
 .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; }
 .task-card { display:flex; flex-direction:column; border:1px solid var(--border); border-radius:var(--r-lg); background:var(--card); cursor:pointer;
              box-shadow:var(--shadow); transition:box-shadow .15s, border-color .15s, transform .15s; }
-.task-card:hover, .task-card:focus-visible { box-shadow:0 8px 24px rgba(16,24,40,.10); border-color:var(--primary-line); outline:0; transform:translateY(-1px); }
+.task-card:hover, .task-card:focus-visible { box-shadow:0 8px 24px rgba(16,40,32,.10); border-color:var(--primary-line); outline:0; transform:translateY(-1px); }
 .claim-card { cursor:default; border-style:dashed; }
 .claim-card .claim-btn { margin-top:14px; align-self:flex-start; }
 .tc-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:14px 18px 0; }

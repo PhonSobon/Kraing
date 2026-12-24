@@ -1,0 +1,68 @@
+/* The unfolded book (components/Book.tsx): the tools page and the home page. The folds touch each other, and their top
+   and bottom edges rise and fall from fold to fold as a zigzag sheet does. */
+.tools { max-width:1240px; }
+.tools h1 { margin:4px 0 20px; font-size:var(--fs-2xl); font-weight:600; }
+.book { --rise:22px; list-style:none; margin:0; padding:0; display:flex; filter:drop-shadow(0 14px 18px rgba(16,40,32,.22)); }
+.fold { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:flex-start; padding:calc(var(--rise) + 34px) 40px calc(var(--rise) + 30px);
+        text-align:left; animation:unfold .7s cubic-bezier(.2,.75,.25,1) both; }
+.fold:nth-child(odd) { clip-path:polygon(0 0, 100% var(--rise), 100% calc(100% - var(--rise)), 0 100%); transform-origin:100% 50%; }
+.fold:nth-child(even) { clip-path:polygon(0 var(--rise), 100% 0, 100% 100%, 0 calc(100% - var(--rise))); transform-origin:0 50%; }
+@keyframes unfold { from { transform:scaleX(.3); } }
+.fold.black { background:linear-gradient(90deg, transparent 72%, rgba(0,0,0,.28)), var(--mat); color:#e6efeb; }
+.fold.white { background:linear-gradient(90deg, rgba(16,40,32,.13), transparent 24%), var(--sheet); color:#1f2a27; }
+.fold h3 { margin:26px 0 6px; color:inherit; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 14px; }
+.fold h3 .moul { font-size:30px; }
+.fold h3 .en { font-size:var(--fs-xl); font-weight:600; }
+.fold.black .moul { color:var(--orpiment); }
+.fold.white .moul { color:var(--ink); }
+.fold p { margin:0; max-width:46ch; font-size:15px; line-height:1.65; }
+.fold .fold-state { margin-top:16px; font-weight:600; }
+.fold.white .bad { color:#b3261e; }
+.fold.black .bad { color:#ffc9c2; }
+.fold-open { margin-top:18px; display:inline-flex; align-items:center; min-height:44px; padding:0 20px; border-radius:var(--r-sm); font-weight:600; text-decoration:none; }
+.fold.black .fold-open { background:var(--orpiment); color:#1f2a27; }
+.fold.black .fold-open:hover { background:#ffdc70; }
+.fold.white .fold-open { background:var(--mat); color:#fff; }
+.fold.white .fold-open:hover { background:#1d5a4a; }
+.fold.black .fold-open:focus-visible { outline-color:#fff; }
+
+.sample { width:100%; max-width:420px; height:auto; }
+.black .sample { fill:var(--orpiment); }
+.sample path { fill:none; stroke-width:1.500; }
+.black .sample path { stroke:#8fb5a8; }
+.black .sample text { font:400 17px "Kantumruy Pro",sans-serif; fill:#e6efeb; }
+.white .sample .rule { stroke:#c9d6e6; }
+.white .sample .hand { font:400 25px Fasthand,"Kantumruy Pro",cursive; fill:var(--ink); }
+.white .sample .box { stroke:#1d7a66; stroke-width:2; }
+.white .sample .tab { fill:#1d7a66; stroke:none; }
+.white .sample .no { font:600 12px "Kantumruy Pro",sans-serif; fill:#fff; }
+
+/* phones: the sheet hangs down, as a book held upright */
+@media (max-width:900px) {
+  .book { flex-direction:column; }
+  .fold, .fold:nth-child(n) { clip-path:none; padding:28px 22px; transform-origin:50% 0; animation:none; }
+  .fold.black { background:linear-gradient(180deg, transparent 82%, rgba(0,0,0,.25)), var(--mat); }
+  .fold.white { background:linear-gradient(180deg, rgba(16,40,32,.12), transparent 16%), var(--sheet); }
+}
+@media (prefers-reduced-motion:reduce) { .fold { animation:none; } }
+
+/* brand on the home and sign-in pages */
+.lp-brand svg, .auth-brand svg { color:var(--primary); }
+.lp-brand .moul, .auth-brand .moul { font-size:16px; line-height:1.5; }
+.lp-hero .book { width:100%; max-width:1100px; margin:44px auto 0; }
+.lp-hero-in { max-width:1140px; }
+.auth-stage { flex-direction:column; align-items:stretch; padding:0; background:var(--mat); border:0; }
+.auth-sheet { padding:44px 56px 34px; }
+.auth-sheet .sample { display:block; }
+.auth-sheet.white { background:linear-gradient(180deg, rgba(16,40,32,.16), transparent 26%), var(--sheet); }
+.auth-copy { margin-top:auto; padding:32px 56px 44px; max-width:none; }
+.auth-copy h2 { margin-top:0; max-width:15em; font-size:clamp(26px, 2.6vw, 36px); line-height:1.2; letter-spacing:-.01em; text-wrap:balance; }
+.auth-copy h2, .auth-copy li { color:#eef5f2; }
+.auth-copy li .i { color:#1f2a27; background:var(--orpiment); border:0; }
+@media (max-width:900px) {
+  .auth-sheet { display:none; }
+  .auth-brand, .auth-home { color:#eef5f2 !important; }
+  .auth-brand small, .auth-foot { color:#c5dbd2; }
+  .auth-brand svg { color:var(--orpiment); }
+}
+@media (min-width:901px) and (max-height:760px) { .auth-sheet { padding-block:24px 18px; } .auth-sheet .sample { max-width:330px; } }

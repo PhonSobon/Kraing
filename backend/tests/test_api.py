@@ -100,7 +100,7 @@ def test_delete_task_removes_its_audio(client, clip):
 
 # ---------- Annotate ----------
 def test_transcribe_returns_absolute_word_times(client, clip, monkeypatch):
-    monkeypatch.setattr(recognizer, "recognize", lambda audio, model: {
+    monkeypatch.setattr(recognizer, "recognize", lambda audio, model, lang="km": {
         "text": "សួស្តី", "words": [{"text": "សួស្តី", "start": 0.5, "end": 1.0, "sp": False}]})
     r = client.post(f"/api/audios/{clip['id']}/transcribe", json={"start": 5, "end": 10})
     assert r.status_code == 200 and r.json["words"][0]["start"] == 5.5

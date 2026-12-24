@@ -175,7 +175,7 @@ def test_zips_inside_zips_end(api, env):
 def test_empty_and_unnamed_and_large(api):
     assert api.post("/api/upload?name=a.jpg", content=b"").status_code == 400
     assert api.post("/api/upload", content=b"x").status_code == 422
-    assert api.post("/api/upload?name=a.zip", headers={"Content-Length": "2000000001"}, content=b"x").status_code == 413
+    assert api.post("/api/upload?name=a.zip", headers={"Content-Length": "1000000001"}, content=b"x").status_code == 413
     # larger than the limit of every other request
     assert api.post("/api/upload?name=a.jpg", content=b"x" * 3_000_000).status_code == 200
 

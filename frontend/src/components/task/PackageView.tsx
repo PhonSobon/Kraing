@@ -21,6 +21,18 @@ const CHALLENGES = ["Emotional speech", "Fast speech", "Whispering", "Shouting",
 const DEFAULT_INFO = { language: "Khmer", overlap: "Solo monologue", codeSwitch: "No", challenges: [] as string[] };
 const REQUIRED_INFO: Record<string, string> = { language: "Primary Language", accent: "Accent / Dialect", domain: "Industry Domain",
                                                 style: "Speech Style", overlap: "Speaker Overlap Type", codeSwitch: "Code Switching Present" };
+// what the speech model (kiri-asr) listens for
+export type AsrLang = "km" | "en";
+export const MODEL_HINT = "The first time, the speech model is downloaded from Hugging Face: check the internet connection.";
+export function LangSelect({ value, disabled, onChange }: { value: AsrLang; disabled: boolean; onChange: (v: AsrLang) => void }) {
+  return (
+    <select title="The language the speech model listens for" aria-label="Language to recognize" value={value} disabled={disabled}
+            onChange={e => onChange(e.target.value as AsrLang)}>
+      <option value="km">Khmer (and mixed English)</option>
+      <option value="en">English only</option>
+    </select>
+  );
+}
 const ROLES = ["Narrator", "Speaker 1", "Speaker 2", "Speaker 3", "Interviewer", "Guest"];
 const SELECTS: Record<string, string[]> = {
   language: ["Khmer", "English", "Khmer-English mixed", "Other"],
@@ -44,6 +56,8 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
   const [, render] = useReducer((x: number) => x + 1, 0);
   const [status, setStatus] = useState("");
   const [running, setRunning] = useState(false);
+  const [lang, setLang] = useState<AsrLang>("km");    // starts with the package's Primary Language
+  useEffect(() => { setLang(c.seg.info?.language === "English" ? "en" : "km"); }, [c.seg]);
   const [spec, setSpec] = useState(false);
   const [fontSize, setFontSize] = useState("16px");
   const normTimers = useRef(new Map<Seg, ReturnType<typeof setTimeout>>());
@@ -157,7 +171,7 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
     setRunning(true); render();
     let result = "done";
     try {
-      const j = await api(`/api/audios/${ses.id}/transcribe`, { start: s.start + off, end: s.end + off });
+      const j = await api(`/api/audios/${ses.id}/transcribe`, { start: s.start + off, end: s.end + off, lang });
       if (e.session !== ses || !e.segs.includes(s)) return "skip";      // left the package meanwhile
       s.text = s.wordsText = j.text; s.state = "done";
       s.words = (j.words || []).map((w: any) => ({ ...w, start: r3(w.start - off), end: r3(w.end - off) }));
@@ -177,7 +191,7 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
     for (const [k, s] of todo.entries()) {
       if (editor.current?.session !== ses) return;
       setStatus(`Recognizing segment ${segs.indexOf(s) + 1} (${k + 1} / ${todo.length})…`);
-      if (await recognizeSeg(s, false) === "fatal") return notify("Recognition stopped: " + s.error + "\nCheck the model files in backend/models/Sota-ASR-Khmer-ONNX.", "error");
+      if (await recognizeSeg(s, false) === "fatal") return notify("Recognition stopped: " + s.error + "\n" + MODEL_HINT, "error");
     }
     setStatus("Done. Check every segment's text, then fill in the forms below.");
     notify(`${todo.length} segment(s) recognized. Check the text, then fill in the forms.`, "success");
@@ -284,6 +298,7 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
             {["14px", "16px", "18px", "20px", "24px"].map(f => <option key={f}>{f}</option>)}
           </select>
           <span style={{ flex: 1 }} />
+          {can("asr.run") && !c.seg.imported && <LangSelect value={lang} disabled={running || !editable} onChange={setLang} />}
           {can("asr.run") && !c.seg.imported && <button className="sec" disabled={running || c.seg.deleted || !editable} onClick={recognizeAll}
                                      title="Recognize every segment of this package that has no text yet"><Icon name="recognize" /> Recognize all segments</button>}
           {editable && <button className="sec" onClick={toggleSkip}

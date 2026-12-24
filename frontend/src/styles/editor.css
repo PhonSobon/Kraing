@@ -13,16 +13,16 @@
 .secs input { width:90px; }
 
 /* waveform cut editor */
-.wavepanel { position:sticky; top:var(--bar-h); z-index:10; box-shadow:0 6px 16px rgba(15,23,42,.08); padding:12px 16px; }
+.wavepanel { position:sticky; top:var(--bar-h); z-index:10; box-shadow:0 6px 16px rgba(16,40,32,.08); padding:12px 16px; }
 .wave-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-bottom:8px; }
 .wave-head b { font-size:var(--fs-md); min-width:0; overflow-wrap:anywhere; }
 .wavebox { position:relative; border:1px solid var(--border); border-radius:var(--r-sm); overflow:hidden; background:#fff; }   /* the canvas draws light colors */
 #wave { display:block; width:100%; cursor:crosshair; }
-.hbar { overflow-x:scroll; overflow-y:hidden; height:18px; margin-top:4px; scrollbar-width:auto; scrollbar-color:#94a3b8 var(--border); }
+.hbar { overflow-x:scroll; overflow-y:hidden; height:18px; margin-top:4px; scrollbar-width:auto; scrollbar-color:#96a6a0 var(--border); }
 .hbar::-webkit-scrollbar { height:14px; }
 .hbar::-webkit-scrollbar-track { background:var(--border); border-radius:999px; }
-.hbar::-webkit-scrollbar-thumb { background:#94a3b8; border-radius:999px; border:3px solid var(--border); }
-.hbar::-webkit-scrollbar-thumb:hover { background:#64748b; }
+.hbar::-webkit-scrollbar-thumb { background:#96a6a0; border-radius:999px; border:3px solid var(--border); }
+.hbar::-webkit-scrollbar-thumb:hover { background:#5b6b65; }
 .wavepanel, .wave-head { min-width:0; }
 .hbar > div { height:1px; }
 .controls { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-top:10px; padding:10px 14px;
@@ -36,7 +36,7 @@
 .hint kbd { font-family:inherit; font-size:var(--fs-xs); font-weight:500; background:var(--card); border:1px solid var(--border); border-bottom-width:2px; border-radius:var(--r-sm); padding:0 4px; }
 
 /* push to task */
-.pushbar { position:sticky; bottom:0; z-index:9; box-shadow:0 -6px 16px rgba(15,23,42,.08); }
+.pushbar { position:sticky; bottom:0; z-index:9; box-shadow:0 -6px 16px rgba(16,40,32,.08); }
 .pushbar .step { margin-bottom:8px; }
 .pushbar #taskName { width:min(320px, 60vw); }
 .pick-links { font-size:var(--fs-md); color:var(--muted); display:flex; gap:4px; align-items:center; }

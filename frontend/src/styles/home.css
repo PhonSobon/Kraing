@@ -14,15 +14,15 @@
 .role-list li { display:flex; gap:14px; padding:16px 20px; }
 .role-list li + li { border-top:1px solid var(--border); }
 .role-list li.on { background:var(--primary-soft); }
-.role-mark { width:10px; height:10px; border-radius:50%; margin-top:6px; flex:none; background:#94a3b8; }
+.role-mark { width:10px; height:10px; border-radius:50%; margin-top:6px; flex:none; background:#96a6a0; }
 .role-body { flex:1; min-width:0; }
 .role-body b { display:flex; align-items:center; gap:8px; font-size:15px; }
 .role-body p { margin:3px 0 0; font-size:14px; color:var(--text-2); }
 .role-you { font-size:11px; font-weight:600; color:var(--primary-text); background:var(--primary-soft); border-radius:10px; padding:1px 8px; }
 .role-perms { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
 .role-perms span { font-size:12px; background:var(--hover); color:var(--text-2); border-radius:6px; padding:2px 8px; }
-.r-admin .role-mark { background:#1e3a8a; } .r-manager .role-mark { background:#2563eb; } .r-annotator .role-mark { background:#60a5fa; }
-.r-inspector .role-mark { background:#64748b; } .r-acceptor .role-mark { background:#1e40af; }
+.r-admin .role-mark { background:#123f35; } .r-manager .role-mark { background:#1d6b5b; } .r-annotator .role-mark { background:#5fb39b; }
+.r-inspector .role-mark { background:#5b6b65; } .r-acceptor .role-mark { background:#164e42; }
 
 /* Account menu */
 .me-role { padding:8px 10px; border-bottom:1px solid var(--border); margin-bottom:4px; font-size:12px; color:var(--text-2); }

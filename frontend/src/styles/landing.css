@@ -2,7 +2,7 @@
 .lp { --wrap:1440px; --pad:max(20px, calc((100% - var(--wrap)) / 2)); background:var(--bg); color:var(--text); min-height:100vh; }
 .lp h1, .lp h2, .lp h3 { letter-spacing:-.022em; }
 .lp a { text-decoration:none; }
-.lp .km { font-family:"Noto Sans Khmer",Inter,sans-serif; }
+.lp .km { font-family:"Kantumruy Pro",sans-serif; }
 .lp-skip { position:absolute; left:12px; top:-60px; z-index:100; padding:8px 14px; border-radius:8px; background:var(--primary); color:#fff; }
 .lp-skip:focus { top:12px; }
 
@@ -18,8 +18,8 @@
 .lp-btn.block { width:100%; }
 .lp-btn.ghost { background:var(--card); color:var(--text); border-color:var(--border-2); box-shadow:none; }
 .lp-btn.ghost:hover:not(:disabled) { background:var(--hover); color:var(--text); }
-.lp-btn.light { background:#fff; color:#1e3a8a; box-shadow:none; }
-.lp-btn.light:hover { background:#eff6ff; color:#1e3a8a; }
+.lp-btn.light { background:#fff; color:#123f35; box-shadow:none; }
+.lp-btn.light:hover { background:#edf5f1; color:#123f35; }
 .lp-btn:disabled { opacity:.45; cursor:not-allowed; }
 
 /* ---------- navbar ---------- */
@@ -136,7 +136,7 @@
 .lp-list li .i { width:34px; height:34px; padding:8px; flex:none; border-radius:10px; background:var(--primary-soft); color:var(--primary-text); }
 .lp-list b { color:var(--text); }
 .lp-dash { border-radius:18px; overflow:hidden; background:var(--card); border:1px solid var(--border);
-           box-shadow:0 40px 80px -30px rgba(15,23,42,.35); transform:perspective(1600px) rotateY(-8deg) rotateX(4deg); transition:transform .5s; }
+           box-shadow:0 40px 80px -30px rgba(16,40,32,.35); transform:perspective(1600px) rotateY(-8deg) rotateX(4deg); transition:transform .5s; }
 .lp-dash:hover { transform:none; }
 .lp-dash-bar { display:flex; align-items:center; gap:6px; height:38px; padding:0 14px; background:var(--soft); border-bottom:1px solid var(--border);
                font-size:var(--fs-xs); color:var(--muted); }
@@ -148,9 +148,9 @@
 .lp-dash-cards b { font-size:20px; } .lp-dash-cards span { font-size:11px; color:var(--muted); }
 .lp-dash-cards .warn b { color:var(--run); } .lp-dash-cards .ok b { color:var(--ok); }
 .lp-dash-stack { display:flex; gap:2px; height:14px; margin:16px; border-radius:4px; overflow:hidden; }
-.lp-dash-stack span:nth-child(1) { background:#94a3b8; } .lp-dash-stack span:nth-child(2) { background:#dc2626; }
-.lp-dash-stack span:nth-child(3) { background:#93c5fd; } .lp-dash-stack span:nth-child(4) { background:#3b82f6; }
-.lp-dash-stack span:nth-child(5) { background:#1e3a8a; }
+.lp-dash-stack span:nth-child(1) { background:#96a6a0; } .lp-dash-stack span:nth-child(2) { background:#b3261e; }
+.lp-dash-stack span:nth-child(3) { background:#8fc4b2; } .lp-dash-stack span:nth-child(4) { background:#2e8b76; }
+.lp-dash-stack span:nth-child(5) { background:#123f35; }
 .lp-dash-chart { height:90px; display:flex; align-items:flex-end; gap:6px; margin:0 16px; padding-bottom:6px; border-bottom:1px solid var(--border); }
 .lp-dash-chart span { flex:1; border-radius:4px 4px 0 0; background:color-mix(in srgb, var(--primary) 75%, transparent); }
 .lp-dash-rows { padding:8px 16px 16px; }
@@ -180,9 +180,9 @@
 
 /* final call to action + footer */
 .lp-final { margin:0 var(--pad) 96px; padding:44px 52px; border-radius:24px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
-            gap:20px; color:#fff; background:linear-gradient(120deg, #1e3a8a, #2563eb); box-shadow:0 30px 60px -30px rgba(37,99,235,.7); }
+            gap:20px; color:#fff; background:linear-gradient(120deg, #123f35, #1d6b5b); box-shadow:0 30px 60px -30px rgba(29,107,91,.7); }
 .lp-final h2 { margin:0 0 6px; font-size:30px; color:#fff; }
-.lp-final p { margin:0; font-size:var(--fs-lg); color:#dbeafe; }
+.lp-final p { margin:0; font-size:var(--fs-lg); color:#d9eae3; }
 .lp-foot { display:grid; grid-template-columns:2fr 1fr 1fr; gap:32px; padding:48px var(--pad); border-top:1px solid var(--border); background:var(--soft); }
 .lp-foot p { margin:12px 0 0; max-width:360px; }
 .lp-foot nav { display:flex; flex-direction:column; gap:10px; }
@@ -252,10 +252,10 @@
 
 /* depth: layered shadows that make cards sit above the page */
 .lp-card, .lp-role, .lp-panel, .lp-faq details {
-  box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 1px 2px rgba(15,23,42,.06), 0 12px 24px -12px rgba(15,23,42,.18); }
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 1px 2px rgba(16,40,32,.06), 0 12px 24px -12px rgba(16,40,32,.18); }
 :root[data-theme="dark"] :is(.lp-card, .lp-role, .lp-panel, .lp-faq details) {
   box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 18px 36px -16px rgba(0,0,0,.7); }
-.lp-card.tilting, .lp-role.tilting { box-shadow:0 30px 60px -24px color-mix(in srgb, var(--primary) 45%, rgba(15,23,42,.4)); }
+.lp-card.tilting, .lp-role.tilting { box-shadow:0 30px 60px -24px color-mix(in srgb, var(--primary) 45%, rgba(16,40,32,.4)); }
 
 /* icon tiles: flat - a blue icon on a soft blue square */
 .lp-ico { position:relative; color:var(--primary-text); background:var(--primary-soft); border:1px solid var(--primary-line); box-shadow:none; }
@@ -265,7 +265,7 @@
 /* stats: four floating tiles */
 .lp-stats { background:none; border:0; gap:14px; overflow:visible; backdrop-filter:none; -webkit-backdrop-filter:none; }
 .lp-stats li { border-radius:16px; border:1px solid var(--border); background:color-mix(in srgb, var(--card) 82%, transparent);
-               backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 18px 36px -20px rgba(15,23,42,.35); }
+               backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 18px 36px -20px rgba(16,40,32,.35); }
 .lp-stats li + li { border-left:1px solid var(--border); }
 
 /* raised buttons that press down */
@@ -276,7 +276,7 @@
                                    box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 color-mix(in srgb, var(--primary) 55%, #000); }
 .lp-btn.ghost { box-shadow:0 3px 0 var(--border-2); }
 .lp-btn.ghost:active:not(:disabled) { transform:translateY(2px); box-shadow:0 1px 0 var(--border-2); }
-.lp-btn.light { box-shadow:0 4px 0 #bfdbfe; }
+.lp-btn.light { box-shadow:0 4px 0 #b9d6cb; }
 
 /* the dashboard preview keeps its resting angle and tilts from there */
 .lp-dash.tilt { transform:perspective(1600px) rotateX(calc(5deg + var(--rx, 0deg))) rotateY(calc(-10deg + var(--ry, 0deg))); }

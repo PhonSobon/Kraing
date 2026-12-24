@@ -25,7 +25,7 @@ export default function DashboardPage() {
   const [tab, setTab] = useState<Tab>("projects");
   const [refresh, setRefresh] = useState(0);
   const current = tabs.find(t => t.id === tab) || tabs[0];
-  useCrumbs([["Workbench"], ["Dashboard"], [current?.label || ""]]);
+  useCrumbs([["Speech"], ["Dashboard"], [current?.label || ""]]);
 
   useEffect(() => {
     if (!can("task.manage") && !can("users.manage")) { router.replace("/tasks"); return; }

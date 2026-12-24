@@ -369,14 +369,14 @@ export class CutEditor {
     this.segs.forEach((s, k) => {
       if (s.end < t0 || s.start > t1) return;
       const a = X(s.start), b = X(s.end);
-      g.fillStyle = s.deleted ? "rgba(220,38,38,.10)" : s === this.sel ? "rgba(37,99,235,.24)" : k % 2 ? "rgba(37,99,235,.06)" : "rgba(37,99,235,.13)";
+      g.fillStyle = s.deleted ? "rgba(220,38,38,.10)" : s === this.sel ? "rgba(29,107,91,.24)" : k % 2 ? "rgba(29,107,91,.06)" : "rgba(29,107,91,.13)";
       g.fillRect(a, top, b - a, WAVE_H);
-      if (b - a > 24) { g.fillStyle = s === this.sel ? "#1d4ed8" : s.deleted ? "#b91c1c" : "#4b5563"; g.fillText(String(k + 1), Math.max(a, 0) + 5, top + 14); }
+      if (b - a > 24) { g.fillStyle = s === this.sel ? "#175648" : s.deleted ? "#b91c1c" : "#4b5563"; g.fillText(String(k + 1), Math.max(a, 0) + 5, top + 14); }
     });
 
     // waveform
     const amp = (WAVE_H / 2 - 4) / this.peakMax * this.gain, nb = peaks.length / 2, ox = this.x0();
-    g.fillStyle = "#64748b";
+    g.fillStyle = "#5b6b65";
     for (let x = 0; x < w; x++) {
       const b0 = Math.floor((ox + x) / pps * this.peakRate);
       if (b0 >= nb) break;
@@ -390,7 +390,7 @@ export class CutEditor {
     // recognized words along the bottom
     this.segs.forEach(s => {
       if (!s.words || s.end < t0 || s.start > t1) return;
-      s.words.forEach((wd, j) => { g.fillStyle = j % 2 ? "#93c5fd" : "#3b82f6"; g.fillRect(X(wd.start), bot - 5, Math.max(2, X(wd.end) - X(wd.start)), 4); });
+      s.words.forEach((wd, j) => { g.fillStyle = j % 2 ? "#8fc4b2" : "#2e8b76"; g.fillRect(X(wd.start), bot - 5, Math.max(2, X(wd.end) - X(wd.start)), 4); });
     });
 
     // boundaries (draggable) and the selected segment's edges
@@ -400,13 +400,13 @@ export class CutEditor {
       g.fillStyle = "#1f2937"; g.fillRect(x - 1, top, 2, WAVE_H);
       g.fillRect(x - 4, top, 8, 4);
     });
-    if (this.sel) [this.sel.start, this.sel.end].forEach(t => { const x = Math.round(X(t)); g.fillStyle = "#2563eb"; g.fillRect(x - 1, top, 2, WAVE_H); });
+    if (this.sel) [this.sel.start, this.sel.end].forEach(t => { const x = Math.round(X(t)); g.fillStyle = "#1d6b5b"; g.fillRect(x - 1, top, 2, WAVE_H); });
 
     // range being dragged for cropping
     if (this.dragRange) {
       const a = X(this.dragRange[0]), b = X(this.dragRange[1]);
-      g.fillStyle = "rgba(30,58,138,.18)"; g.fillRect(a, top, b - a, WAVE_H);
-      g.fillStyle = "#1e3a8a"; g.fillRect(Math.round(a) - 1, top, 2, WAVE_H); g.fillRect(Math.round(b) - 1, top, 2, WAVE_H);
+      g.fillStyle = "rgba(18,63,53,.18)"; g.fillRect(a, top, b - a, WAVE_H);
+      g.fillStyle = "#123f35"; g.fillRect(Math.round(a) - 1, top, 2, WAVE_H); g.fillRect(Math.round(b) - 1, top, 2, WAVE_H);
       g.font = "600 11px system-ui, sans-serif";
       const label = `Crop ${(this.dragRange[1] - this.dragRange[0]).toFixed(2)} s`;
       if (b - a > g.measureText(label).width + 10) g.fillText(label, a + 5, bot - 10);
@@ -414,12 +414,12 @@ export class CutEditor {
 
     // time ruler
     g.fillStyle = "#fff"; g.fillRect(0, 0, w, RULER);
-    g.fillStyle = "#e5e7eb"; g.fillRect(0, RULER - 1, w, 1);
+    g.fillStyle = "#dde6e1"; g.fillRect(0, RULER - 1, w, 1);
     const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200].find(s => s * pps >= 90) || 3600;
     g.font = "10px system-ui, sans-serif";
     for (let n = Math.floor(t0 / step); n * step <= t1; n++) {
       const t = n * step, x = Math.round(X(t)) + 0.5;
-      g.fillStyle = "#9ca3af"; g.fillRect(x, RULER - 10, 1, 9);
+      g.fillStyle = "#84938d"; g.fillRect(x, RULER - 10, 1, 9);
       for (let m = 1; m < 5; m++) g.fillRect(Math.round(X(t + m * step / 5)), RULER - 5, 1, 4);
       g.fillStyle = "#4b5563"; g.fillText(fmtT(t).slice(0, step < 1 ? -2 : -4), x + 3, 11);
     }
@@ -428,23 +428,23 @@ export class CutEditor {
     if (this.hover != null) {
       const x = Math.round(X(this.hover));
       if (this.cutMode && !this.readOnly) {
-        g.fillStyle = "#dc2626"; g.fillRect(x - 1, top, 2, WAVE_H);
+        g.fillStyle = "#b3261e"; g.fillRect(x - 1, top, 2, WAVE_H);
         const label = "✂ " + fmtT(this.hover); g.font = "600 11px system-ui, sans-serif";
         const tw = g.measureText(label).width + 8, lx = x + 4 + tw > w ? x - tw - 4 : x + 4;
-        g.fillStyle = "#dc2626"; g.fillRect(lx, top + 4, tw, 18);
+        g.fillStyle = "#b3261e"; g.fillRect(lx, top + 4, tw, 18);
         g.fillStyle = "#fff"; g.fillText(label, lx + 4, top + 17);
-      } else { g.fillStyle = "rgba(15,23,42,.3)"; g.fillRect(x, top, 1, WAVE_H); }
+      } else { g.fillStyle = "rgba(16,40,32,.3)"; g.fillRect(x, top, 1, WAVE_H); }
     }
 
     // playhead with time label
     const px = Math.round(X(this.pos));
     if (px >= -60 && px <= w + 2) {
-      g.fillStyle = "#111827"; g.fillRect(px - 1, 0, 2, H);
+      g.fillStyle = "#1b2623"; g.fillRect(px - 1, 0, 2, H);
       g.beginPath(); g.moveTo(px - 6, 0); g.lineTo(px + 6, 0); g.lineTo(px, 7); g.fill();
       const label = fmtT(this.pos); g.font = "11px system-ui, sans-serif";
       const tw = g.measureText(label).width + 8, lx = px + 4 + tw > w ? px - tw - 4 : px + 4;
       g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(lx, mid - 9, tw, 18);
-      g.fillStyle = "#111827"; g.fillText(label, lx + 4, mid + 4);
+      g.fillStyle = "#1b2623"; g.fillText(label, lx + 4, mid + 4);
     }
   }
 

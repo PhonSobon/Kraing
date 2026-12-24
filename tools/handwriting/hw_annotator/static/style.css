@@ -56,6 +56,10 @@ select { height: 36px; padding-block: 0; line-height: normal; }
 
 /* top bar */
 .bar { display: flex; align-items: center; gap: 28px; padding: 9px 16px; background: var(--sheet); border-bottom: 1px solid var(--rule); }
+.to-kraing { display: none; }
+.in-kraing .to-kraing { display: flex; align-items: center; gap: 8px; color: var(--mat-dark); font-weight: 600; font-size: var(--small); text-decoration: none; padding-right: 20px; border-right: 1px solid var(--rule); min-height: 36px; }
+.to-kraing svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.to-kraing:hover span { text-decoration: underline; }
 .brand { display: flex; flex-direction: column; line-height: 1.35; white-space: nowrap; }
 .brand-km { font-weight: 600; font-size: var(--title); }
 .brand-en { font-size: var(--small); color: var(--quiet); }

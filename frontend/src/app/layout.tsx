@@ -5,7 +5,10 @@ import { NotifyProvider } from "@/components/notify";
 import { THEME_SCRIPT } from "@/components/theme";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "Data Annotation Platform" };
+export const metadata: Metadata = {
+  title: { default: "Kraing", template: "%s | Kraing" },
+  description: "Tools for making Khmer language data: speech and handwriting.",
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -13,8 +16,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600&display=swap" rel="stylesheet" />
       </head>
       <body>
         <IconSprite />

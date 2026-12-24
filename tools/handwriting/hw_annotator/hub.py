@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -31,7 +32,7 @@ ROWS = 100           # lines per row group: small enough for the dataset viewer 
 SPLITS = {"train": "train", "val": "validation", "test": "test"}
 
 
-ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+ENV_FILE = Path(os.environ.get("KRAING_ENV") or Path(__file__).resolve().parent.parent / ".env")
 TOKEN_RE = re.compile(r"hf_[A-Za-z0-9]{10,200}")
 
 
@@ -53,7 +54,7 @@ def setting(key: str) -> str | None:
 
 
 def token_key() -> str | None:
-    return setting("TOKEN_KEY")
+    return setting("TOKEN_KEY") or (setting("HF_TOKEN") if os.environ.get("KRAING_ENV") else None)
 
 
 def save_token(token: str, api_factory) -> dict:

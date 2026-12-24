@@ -19,6 +19,7 @@
 @import "../styles/dashboard.css";
 @import "../styles/timeline.css";
 @import "../styles/teamwork.css";
+@import "../styles/kraing.css";
 @import "../styles/responsive.css";
 
 .boot { padding: 40px; text-align: center; }

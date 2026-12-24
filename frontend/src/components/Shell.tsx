@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { isStrong, MAX_PASSWORD } from "@/lib/password";
 import { roleInfo } from "@/lib/roles";
 import { Icon } from "./Icon";
-import { Logo } from "./Logo";
+import { BrandName, Logo } from "./Logo";
 import { PasswordRules } from "./PasswordRules";
 import type { IconName } from "./icon-sprite";
 import { useNotify } from "./notify";
@@ -16,10 +16,12 @@ import { ThemeSwitch } from "./theme";
 
 // Every link has its own icon; the group headings are plain labels. The Dashboard has a Projects and (for
 // administrators) a Team tab - the former Work Dashboard (/work redirects there).
-const MENU: { head: string; perm?: string; items: { href: string; label: string; icon: IconName; perm?: string }[] }[] = [
-  { head: "Workbench", items: [{ href: "/dashboard", label: "Dashboard", icon: "chart", perm: "task.manage" },
+const MENU: { head: string; perm?: string; items: { href: string; label: string; icon: IconName; perm?: string; external?: boolean }[] }[] = [
+  { head: "Kraing", items: [{ href: "/tools", label: "All tools", icon: "dashboard" }] },
+  { head: "Handwriting", perm: "handwriting.review", items: [{ href: "/handwriting", label: "Review pages", icon: "file", external: true }] },
+  { head: "Speech", items: [{ href: "/dashboard", label: "Dashboard", icon: "chart", perm: "task.manage" },
                                { href: "/tasks", label: "My Tasks", icon: "list-checks" }] },
-  { head: "Data", perm: "audio.upload", items: [{ href: "/upload", label: "Load Data", icon: "upload" },
+  { head: "Speech data", perm: "audio.upload", items: [{ href: "/upload", label: "Load Data", icon: "upload" },
                                                 { href: "/duplicates", label: "Duplicates", icon: "copy", perm: "task.manage" }] },
   { head: "Administration", perm: "users.manage",
     items: [{ href: "/users", label: "Users & Roles", icon: "users" },
@@ -61,9 +63,9 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="layout">
         {side === "open" && <div className="side-backdrop" aria-hidden="true" onClick={() => setSide("")} />}
         <nav className="sidebar" aria-label="Main menu">
-          <Link className="brand" href="/tasks">
+          <Link className="brand" href="/tools">
             <Logo />
-            <span>Data Annotation Platform</span>
+            <BrandName />
           </Link>
           {MENU.filter(g => !g.perm || can(g.perm)).map(g => (
             <div key={g.head} className={`nav-group${closed.has(g.head) ? " closed" : ""}`}>
@@ -72,6 +74,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {g.head} <span className="caret"><Icon name="chevron-up" /></span>
               </button>
               {g.items.filter(it => !it.perm || can(it.perm)).map(it => (
+                it.external ? <a key={it.href} className="nav-item" href={it.href}><Icon name={it.icon} /> {it.label}</a> :
                 <Link key={it.href} className={`nav-item${path === it.href || path.startsWith(it.href + "/") ? " on" : ""}`} href={it.href}>
                   <Icon name={it.icon} /> {it.label}</Link>
               ))}

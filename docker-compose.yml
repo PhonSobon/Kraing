@@ -1,4 +1,5 @@
-# The whole tool in Docker:      docker compose up -d --build      -> http://localhost:3000
+# The speech tool in Docker (the handwriting tool needs the `claude` command: start it with start.bat / kraing.py).
+# The whole of it:      docker compose up -d --build      -> http://localhost:3000
 # Only PostgreSQL (run the API and the web app with Python / npm yourself):   docker compose up -d db
 #
 # Which database the backend uses (.env):
@@ -35,14 +36,13 @@ services:
       HOST: 0.0.0.0
       PORT: 5100
       ASR_DATA_DIR: /data
-      # empty: backend/models/Sota-ASR-Khmer-ONNX if its files are there, else downloaded from Hugging Face
+      # empty: kiri-asr, downloaded once from Hugging Face
       ASR_MODEL: ${DOCKER_ASR_MODEL:-}
       WEB_URL: http://localhost:${WEB_PORT:-3000}
     volumes:
       # audio files, dataset clips, secret key: a Docker volume, or DOCKER_DATA_DIR=./data to share them with the Python run
       - ${DOCKER_DATA_DIR:-appdata}:/data
       - hfcache:/hf-cache                # the model downloaded from Hugging Face (once)
-      - ./backend/models:/app/models:ro  # your local model weights, if you downloaded them
     extra_hosts:
       - "host.docker.internal:host-gateway"   # this computer, for a PostgreSQL installed on it (Linux needs this line)
     depends_on:

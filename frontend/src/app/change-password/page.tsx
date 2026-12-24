@@ -18,7 +18,7 @@ export default function ChangePasswordPage() {
 
   useEffect(() => {
     getJson<{ user: Me | null }>("/api/auth/me")
-      .then(j => !j.user ? router.replace("/login") : j.user.must_change ? setMe(j.user) : router.replace("/tasks"))
+      .then(j => !j.user ? router.replace("/login") : j.user.must_change ? setMe(j.user) : router.replace("/tools"))
       .catch(() => router.replace("/login"));
   }, [router]);
 
@@ -28,7 +28,7 @@ export default function ChangePasswordPage() {
     setErr(""); setBusy(true);
     try {
       await api("/api/auth/password", { current: f.current, new: f.next });
-      router.replace("/tasks");
+      router.replace("/tools");
     } catch (x: any) { setErr(x.message); setBusy(false); }
   };
 

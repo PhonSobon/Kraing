@@ -1,6 +1,6 @@
-# Flask API of the Khmer Audio Annotation Tool.
-#   docker build -t khmer-asr-backend backend
-# The ASR model runs with ONNX Runtime on the CPU (26M parameters, no PyTorch needed).
+# Flask API of Kraing.
+#   docker build -t kraing-backend backend
+# The ASR model runs with ONNX Runtime on the CPU (kiri-asr, no PyTorch needed).
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -12,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HF_HOME=/hf-cache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg libsndfile1 \
+    && apt-get install -y --no-install-recommends ffmpeg git libsndfile1 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

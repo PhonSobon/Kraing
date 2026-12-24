@@ -48,12 +48,12 @@ th.req::after { content:"*"; color:var(--err); margin-left:2px; }
 .chip:hover:not(:disabled) { background:var(--soft); border-color:var(--faint); }
 .chip.on, .chip.on:hover:not(:disabled) { background:var(--primary-soft); border-color:var(--primary); color:var(--primary); }
 
-.pkg-foot { display:flex; flex-wrap:wrap; align-items:center; gap:10px; position:sticky; bottom:0; z-index:9; box-shadow:0 -6px 16px rgba(15,23,42,.08); }
+.pkg-foot { display:flex; flex-wrap:wrap; align-items:center; gap:10px; position:sticky; bottom:0; z-index:9; box-shadow:0 -6px 16px rgba(16,40,32,.08); }
 #pkgMissing { font-size:var(--fs-md); }
 
 /* Annotation Specification */
 dialog.spec { max-width:640px; width:calc(100% - 32px); border:0; border-radius:var(--r-lg); padding:24px; box-shadow:var(--shadow-lg); }
-dialog.spec::backdrop { background:rgba(15,23,42,.45); }
+dialog.spec::backdrop { background:rgba(16,40,32,.45); }
 dialog.spec h3 { margin:0 0 10px; }
 dialog.spec li { margin:8px 0; font-size:var(--fs-md); line-height:1.6; }
 dialog.spec form { text-align:right; margin-top:12px; }

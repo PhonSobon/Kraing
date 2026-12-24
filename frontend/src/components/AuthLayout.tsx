@@ -1,11 +1,11 @@
 "use client";
-// The sign-in pages (/login, /change-password): the 3D scene with a short introduction on one side, the form card on
-// the other, the Light / System / Dark switch at the top. On a phone the scene fills the screen behind the card.
+// The sign-in pages (/login, /change-password): a sample of each tool with a short introduction on one side, the form card on
+// the other, the Light / System / Dark switch at the top. On a phone only the form is shown.
 import Link from "next/link";
 import { useEffect, type ReactNode } from "react";
-import { AuthScene } from "./AuthScene";
+import { HandwritingSample, SpeechSample } from "./Book";
 import { Icon } from "./Icon";
-import { Logo } from "./Logo";
+import { BrandName, Logo } from "./Logo";
 import { ThemeSwitch } from "./theme";
 
 export function AuthLayout({ children }: { children: ReactNode }) {
@@ -16,24 +16,24 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="auth">
       <div className="auth-stage">
-        <AuthScene shift={{ y: 0.17 }} shiftNarrow={{ y: 0.3 }} />
+        <div className="auth-sheet black"><SpeechSample /></div>
+        <div className="auth-sheet white"><HandwritingSample /></div>
         <div className="auth-copy">
-          <span className="auth-eyebrow"><span className="dot" /> Khmer speech · ASR datasets</span>
-          <h2>Turn Khmer speech into <em>clean training data.</em></h2>
+          <h2>Khmer voices and handwriting, turned into data you can train on.</h2>
           <ul>
-            <li><Icon name="recognize" /> Local Khmer ASR drafts every transcript</li>
-            <li><Icon name="shield" /> One review: a reviewer accepts or returns each package</li>
-            <li><Icon name="download" /> Export WAV + JSON or push to Hugging Face</li>
+            <li><Icon name="recognize" /> Speech: a model on this computer writes the first text</li>
+            <li><Icon name="file" /> Handwriting: Claude finds and reads every line</li>
+            <li><Icon name="shield" /> People check everything before it is used</li>
           </ul>
         </div>
       </div>
       <div className="auth-side">
         <div className="auth-top">
-          <Link className="auth-brand" href="/"><Logo /><span>Data Annotation<small>Speech Annotation</small></span></Link>
+          <Link className="auth-brand" href="/"><Logo /><BrandName /></Link>
           <div className="auth-top-r"><Link className="auth-home" href="/">Home</Link><ThemeSwitch /></div>
         </div>
         <div className="auth-center">{children}</div>
-        <p className="auth-foot">Runs on your own server · no cloud, no API key</p>
+        <p className="auth-foot">Your recordings and photos stay on this computer or server, except what you choose to send.</p>
       </div>
     </div>
   );

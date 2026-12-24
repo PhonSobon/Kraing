@@ -8,11 +8,9 @@ body.auth-body { background:var(--bg); }
                          radial-gradient(600px 420px at 80% 85%, color-mix(in srgb, var(--violet) 14%, transparent), transparent 70%),
                          var(--soft);
               border-right:1px solid var(--border); }
-.auth-scene { position:absolute; inset:0; }
-.auth-scene canvas { width:100% !important; height:100% !important; display:block; }
 .auth-copy { position:relative; z-index:1; max-width:520px; pointer-events:none; }
-.auth-eyebrow { display:inline-flex; align-items:center; gap:8px; font-size:var(--fs-xs); font-weight:600; letter-spacing:.06em;
-                text-transform:uppercase; color:var(--primary-text); background:color-mix(in srgb, var(--card) 70%, transparent);
+.auth-eyebrow { display:inline-flex; align-items:center; gap:8px; font-size:var(--fs-xs); font-weight:600; 
+                color:var(--primary-text); background:color-mix(in srgb, var(--card) 70%, transparent);
                 border:1px solid var(--primary-line); border-radius:999px; padding:4px 12px; backdrop-filter:blur(6px); }
 .auth-eyebrow .dot { width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px var(--ok-soft); }
 .auth-copy h2 { margin:18px 0 18px; font-size:clamp(30px, 3.4vw, 44px); line-height:1.08; font-weight:700; letter-spacing:-.025em; }
@@ -39,7 +37,7 @@ body.auth-body { background:var(--bg); }
 .auth-head p { margin:6px 0 0; color:var(--muted); }
 .auth-card p { margin:0; }
 .auth-card { transform:perspective(1200px) rotateX(2deg); transform-origin:50% 0;
-             box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 2px 0 var(--border), 0 30px 60px -24px rgba(15,23,42,.35),
+             box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 2px 0 var(--border), 0 30px 60px -24px rgba(16,40,32,.35),
                         0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent); }
 :root[data-theme="dark"] .auth-card { box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 30px 60px -20px rgba(0,0,0,.75),
                                       0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent); }

@@ -4,11 +4,18 @@ import type { NextConfig } from "next";
 // Flask, so the login cookie stays on one origin.
 const API_URL = process.env.API_URL || "http://127.0.0.1:5100";
 
+// The handwriting tool (tools/handwriting) is a program of its own; it asks Flask who is signed in.
+const HANDWRITING_URL = process.env.HANDWRITING_URL || "http://127.0.0.1:5200";
+
 const nextConfig: NextConfig = {
   // the Docker image sets NEXT_OUTPUT=standalone (a small self-contained server); `npm start` uses the normal build
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${API_URL}/api/:path*` },
+      { source: "/handwriting", destination: `${HANDWRITING_URL}/` },
+      { source: "/handwriting/:path*", destination: `${HANDWRITING_URL}/:path*` },
+    ];
   },
   // audio uploads (up to 1 GB) and speech recognition go through the proxy
   experimental: { proxyClientMaxBodySize: "1gb", proxyTimeout: 10 * 60 * 1000 },

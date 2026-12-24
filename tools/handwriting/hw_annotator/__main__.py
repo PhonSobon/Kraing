@@ -34,6 +34,8 @@ def main(argv=None) -> int:
                            help="api engine only")
     sub.choices["serve"].add_argument("--port", type=int, default=8765)
     sub.choices["serve"].add_argument("--open", action="store_true", help="open the app in the browser")
+    sub.choices["serve"].add_argument("--platform", metavar="URL",
+                                      help="run inside Kraing: its API at URL says who is signed in")
     a_auto = sub.choices["auto"]
     a_auto.add_argument("--limit", type=int, default=None)
     a_auto.add_argument("--workers", type=int, default=None, help="parallel requests (default 1 claude_code, 4 api)")
@@ -103,6 +105,12 @@ def main(argv=None) -> int:
             if args.open:
                 webbrowser.open(url)
             return 1
+    if args.platform:
+        from .platform import PREFIX, Platform
+        print(f"Handwriting tool: images {store.images_dir}, work {store.workdir}. Open it in Kraing at {PREFIX}", flush=True)
+        uvicorn.run(create_app(store, factory, platform=Platform(args.platform)), host="127.0.0.1", port=args.port,
+                    log_level="warning")
+        return 0
     try:
         access = from_settings()
     except SettingsError as e:

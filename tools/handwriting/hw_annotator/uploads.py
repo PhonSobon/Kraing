@@ -18,7 +18,7 @@ from .imaging import IMAGE_EXTS
 from .store import IGNORED_FOLDERS, _natural_key
 
 FOLDER = "uploads"
-MAX_UPLOAD = 2_000_000_000     # one uploaded file
+MAX_UPLOAD = 1_000_000_000     # one uploaded file; the web app passes on no more than 1 GB
 MAX_UNPACKED = 6_000_000_000   # everything inside one ZIP
 MAX_PAGES = 5000               # images from one uploaded file
 MAX_PIXELS = 120_000_000       # one image
