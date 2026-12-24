@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khmer handwriting review</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <span class="brand-km" lang="km">ពិនិត្យអក្សរដៃ</span>
+    <span class="brand-en">Khmer handwriting review</span>
+  </div>
+
+  <div class="progress">
+    <div class="strip" id="strip" role="img"></div>
+    <p class="progress-text" id="progressText">Loading pages…</p>
+  </div>
+
+  <div class="bar-actions">
+    <span class="job" id="job" role="status" hidden><span id="jobText"></span> <button class="btn" id="btnStop">Stop</button></span>
+    <span class="reviewer-only" id="whoAmI"></span>
+    <button class="btn owner-only" id="btnUpload" title="Add images, PDF or ZIP files">Upload</button>
+    <button class="btn owner-only" id="btnBatch" title="Let Claude read many pages, one at a time">Run draft pages</button>
+    <button class="btn owner-only" id="btnExport">Export</button>
+    <button class="btn owner-only" id="btnHub">Push to Hugging Face</button>
+    <button class="btn" id="btnKeys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+  </div>
+</header>
+
+<main class="desk">
+  <nav class="queue" id="queue" aria-label="Pages">
+    <button class="btn queue-toggle" id="btnQueue" aria-expanded="false" aria-controls="list">Show pages</button>
+    <div class="queue-tools">
+      <label class="sr-only" for="filter">Show</label>
+      <select id="filter"></select>
+      <label class="sr-only" for="search">Find a page by number, file name or text</label>
+      <input id="search" type="search" placeholder="Page number or text" title="Finds page numbers, file names, and words in the text of all pages" autocomplete="off">
+    </div>
+    <ol id="list"></ol>
+    <p class="none" id="listEmpty" hidden></p>
+    <button class="ghost owner-only" id="btnRemoved" title="See the pages that were moved out, and bring them back">Moved-out pages</button>
+  </nav>
+
+  <section class="mat" aria-label="Page photo">
+    <div class="mat-bar">
+      <button class="icon" id="btnPrev" aria-label="Previous page" title="Previous page (Alt+Left)">‹</button>
+      <h1 id="pageName">Page</h1>
+      <button class="icon" id="btnNext" aria-label="Next page" title="Next page (Alt+Right)">›</button>
+      <span class="grow"></span>
+      <button class="icon" id="zoomOut" aria-label="Zoom out">−</button>
+      <output id="zoomLbl">100%</output>
+      <button class="icon" id="zoomIn" aria-label="Zoom in">+</button>
+      <button class="icon small" id="zoomFit">Fit page</button>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap"><canvas id="canvas" role="img" aria-label="Page photo with a box around each line"></canvas></div>
+  </section>
+
+  <section class="sheet" aria-label="Lines on this page">
+    <div class="sheet-head">
+      <p class="page-state" id="pageState"></p>
+      <button class="btn check-all" id="btnCheckAll" title="Clear every yellow Check mark on this page, after you have checked the lines" hidden>Check all done</button>
+      <button class="ghost" id="btnUndo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+      <button class="ghost" id="btnSort" title="Number the lines from top to bottom">Sort lines</button>
+      <button class="btn owner-only" id="btnAuto" title="Let Claude read this page (Ctrl+K)">Run draft page</button>
+    </div>
+    <ol class="lines" id="lines"></ol>
+    <div class="empty" id="empty" hidden>
+      <p>No lines on this page yet.</p>
+      <p class="owner-only">Run Claude to draft them, or drag across a line on the photo to add it yourself.</p>
+      <p class="reviewer-only">Drag across a line on the photo to add it.</p>
+      <button class="btn primary owner-only" id="btnAutoEmpty">Run draft page</button>
+    </div>
+    <div class="sheet-foot">
+      <button class="ghost" id="btnSkip" title="Leave this page out of the dataset">Skip page</button>
+      <button class="ghost owner-only" id="btnMove" title="Take this page out of the dataset, for example a math page">Move out</button>
+      <span class="grow"></span>
+      <span class="unsaved" id="unsaved" role="status"></span>
+      <button class="btn" id="btnSave" title="Ctrl+S">Save</button>
+      <button class="btn primary" id="btnReview" title="Ctrl+Enter">Mark as reviewed</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="uploadDialog" aria-labelledby="uploadTitle">
+  <h2 id="uploadTitle">Upload pages</h2>
+  <form id="uploadForm">
+    <label class="field">Images, PDF or ZIP files
+      <input class="drop" id="uploadFiles" type="file" multiple required accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.pdf,.zip"></label>
+    <p class="hint">Choose files, or drop them on the box. Each page of a PDF becomes one image. ZIP files are unpacked, also the PDFs inside them. Photos you already have are not added twice.</p>
+    <p id="uploadStatus" role="status" hidden></p>
+    <div class="checked" id="uploadResult" role="status" hidden>
+      <p><b id="uploadText"></b></p>
+      <ul id="uploadProblems"></ul>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" data-close>Close</button>
+      <button type="button" class="btn" id="uploadDraft" hidden>Run draft pages</button>
+      <button class="btn primary" id="uploadGo">Upload</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="batchDialog" aria-labelledby="batchTitle">
+  <form method="dialog">
+    <h2 id="batchTitle">Run draft pages with Claude</h2>
+    <p>Claude finds and reads the lines on pages that are not started. Pages you have worked on are never changed. You can keep reviewing meanwhile.</p>
+    <label class="choice"><input type="radio" name="howmany" value="all" checked> <span id="batchAll">All pages that are not started</span></label>
+    <label class="choice"><input type="radio" name="howmany" value="some"> <span>Only the next
+      <input id="batchLimit" type="number" value="20" min="1" max="500" required aria-label="Number of pages"> pages</span></label>
+    <label class="choice"><input type="checkbox" id="batchSort" checked> <span>Move math, physics and chemistry pages out. You can bring them back.</span></label>
+    <p class="hint" id="batchTime"></p>
+    <p class="hint">This uses your Claude plan, or paid API credit if you started the app with the API engine. When your plan's limit is reached, the run waits and continues by itself. Keep the app running and the computer awake.</p>
+    <div class="dialog-actions">
+      <button value="cancel" class="ghost" formnovalidate>Cancel</button>
+      <button value="ok" class="btn primary">Run draft</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="moveDialog" aria-labelledby="moveTitle">
+  <form method="dialog">
+    <h2 id="moveTitle">Move this page out</h2>
+    <p>The page leaves the dataset. The photo and its lines are kept, and you can bring them back under Moved-out pages.</p>
+    <label class="choice"><input type="radio" name="folder" value="math_science" checked> Math, physics or chemistry</label>
+    <label class="choice"><input type="radio" name="folder" value="not_handwriting"> Not handwriting, or not useful</label>
+    <div class="dialog-actions">
+      <button value="cancel" class="ghost">Cancel</button>
+      <button value="ok" class="btn primary">Move out</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="removedDialog" class="wide" aria-labelledby="removedTitle">
+  <h2 id="removedTitle">Moved-out pages</h2>
+  <label class="removed-filter">Show <select id="removedFolder">
+    <option value="math_science">Math, physics or chemistry</option>
+    <option value="not_handwriting">Not handwriting, or not useful</option>
+  </select></label>
+  <ul class="removed" id="removedList"></ul>
+  <p class="hint" id="removedNote" role="status"></p>
+  <div class="dialog-actions"><button class="btn primary" data-close>Close</button></div>
+</dialog>
+
+<dialog id="exportDialog" aria-labelledby="exportTitle">
+  <form method="dialog">
+    <h2 id="exportTitle">Export to this computer</h2>
+    <p>Saves line images, their text and PaddleOCR labels in the workspace export folder. The previous export is replaced.</p>
+    <label class="choice"><input type="radio" name="scope" value="reviewed" checked> Reviewed pages only</label>
+    <label class="choice"><input type="radio" name="scope" value="all"> Reviewed pages and drafts that are not reviewed yet</label>
+    <div class="dialog-actions">
+      <button value="cancel" class="ghost">Cancel</button>
+      <button value="ok" class="btn primary">Export</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="hubDialog" aria-labelledby="hubTitle">
+  <h2 id="hubTitle">Push to Hugging Face</h2>
+  <p id="hubWait">Checking your sign-in…</p>
+
+  <div id="hubSignIn" hidden>
+    <p id="hubReason"></p>
+    <form id="hubTokenForm">
+      <label class="field">Token key
+        <input id="hubToken" type="password" required autocomplete="new-password" spellcheck="false" placeholder="hf_…"></label>
+      <p class="hint">Make a token of the type <b>Write</b> at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a>. It is saved only on this computer, as TOKEN_KEY in the .env file, and never goes to GitHub. If you prefer, run <b>hf auth login</b> in a terminal and click Check again.</p>
+      <p class="fail" id="hubTokenError" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" data-close>Close</button>
+        <button type="button" class="btn" id="hubRetry" title="If you signed in with: hf auth login">Check again</button>
+        <button class="btn primary" id="hubTokenSave">Save token</button>
+      </div>
+    </form>
+  </div>
+
+  <form id="hubForm" hidden>
+    <p><span id="hubReady"></span> <button type="button" class="link" id="hubChange">Change token</button></p>
+    <label class="field">Dataset name
+      <input id="hubRepo" required maxlength="193" autocomplete="off" spellcheck="false" placeholder="account/dataset"></label>
+    <fieldset>
+      <legend>Who can see it</legend>
+      <label class="choice"><input type="radio" name="vis" value="private" checked> Private: only you and people you add</label>
+      <label class="choice"><input type="radio" name="vis" value="public"> Public: anyone can see and download it</label>
+    </fieldset>
+    <label class="choice warn" id="hubConsentRow" hidden><input type="checkbox" id="hubConsent"> The writers agreed, or I have the right, to publish this handwriting. Other people may keep copies even if I delete it later.</label>
+    <p class="hint">Uploads the line images and their text as Parquet files, with a README. Full page photos and their file names stay on this computer.</p>
+    <div class="checked" id="hubChecked" role="status" hidden>
+      <p><b id="hubCheckText"></b></p>
+      <ul id="hubNotes"></ul>
+      <details><summary>README of a new dataset</summary><pre id="hubReadme"></pre></details>
+    </div>
+    <p class="fail" id="hubError" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" data-close>Cancel</button>
+      <button type="button" class="btn" id="hubCheck" title="Build the files and check them. Uploads nothing.">Check first</button>
+      <button class="btn primary" id="hubPush">Push privately</button>
+    </div>
+  </form>
+
+  <div id="hubDone" hidden>
+    <p id="hubDoneText"></p>
+    <p><a id="hubLink" target="_blank" rel="noopener noreferrer"></a></p>
+    <div class="dialog-actions"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="inkDialog" class="wide" aria-labelledby="inkTitle">
+  <h2 id="inkTitle">Remove or bring back ink</h2>
+  <p class="hint">Brush over the image. Red ink has been removed and will not be exported. The pale edge lies outside the image; bring ink back there to include it.</p>
+  <form id="inkForm" class="ink-tools">
+    <label class="choice"><input type="radio" name="brush" value="erase" checked> Remove</label>
+    <label class="choice"><input type="radio" name="brush" value="restore"> Bring back</label>
+    <label class="ink-size">Brush size <input type="range" id="inkSize" min="1" max="30" value="7"></label>
+    <span class="grow"></span>
+    <button type="button" class="ghost" id="inkUndo" title="Undo the last stroke (Ctrl+Z)">Undo stroke</button>
+    <button type="button" class="ghost" id="inkReset" title="Take back every change to this line's ink">Reset line</button>
+  </form>
+  <div class="ink-wrap" id="inkWrap"><canvas id="inkCanvas" role="img" aria-label="Image of the line, to brush on"></canvas></div>
+  <div class="dialog-actions">
+    <span class="hint grow" id="inkNote" role="status"></span>
+    <button class="btn primary" data-close>Done</button>
+  </div>
+</dialog>
+
+<dialog id="keysDialog" aria-labelledby="keysTitle">
+  <h2 id="keysTitle">Keyboard and mouse</h2>
+  <dl class="keys">
+    <dt>Drag on the photo</dt><dd>Add a line</dd>
+    <dt>Drag a box or its corner</dt><dd>Move or resize it</dd>
+    <dt>Arrow keys</dt><dd>Move the selected box (Shift: faster, Alt: resize)</dd>
+    <dt>Delete</dt><dd>Delete the selected line</dd>
+    <dt>Eraser button</dt><dd>Remove ink from a line's image, or bring it back</dd>
+    <dt>Ctrl+Z</dt><dd>Undo a line or box change</dd>
+    <dt>Enter</dt><dd>Go to the next line's text</dd>
+    <dt>Ctrl+S</dt><dd>Save</dd>
+    <dt>Ctrl+Enter</dt><dd>Mark as reviewed and open the next page</dd>
+    <dt class="owner-only">Ctrl+K</dt><dd class="owner-only">Run draft page with Claude</dd>
+    <dt>Alt+Left, Alt+Right</dt><dd>Previous or next page</dd>
+  </dl>
+  <div class="dialog-actions"><button class="btn primary" data-close>Close</button></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

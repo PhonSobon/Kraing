@@ -1,0 +1,11 @@
+fastapi>=0.110
+uvicorn>=0.29
+pillow>=10.0
+numpy>=1.26
+opencv-python-headless>=4.9
+huggingface_hub>=1.0
+pyarrow>=17
+pyjwt[crypto]>=2.8
+pypdfium2>=4.30      # turns PDF pages into images
+# Only needed for --engine api (Claude API). The default engine uses Claude Code.
+anthropic>=0.60
