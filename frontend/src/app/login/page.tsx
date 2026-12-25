@@ -35,7 +35,6 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       {ready && <form className="auth-card" id="loginForm" onSubmit={submit} noValidate>
-        <div className="auth-head"><h1>Welcome back</h1><p>Sign in to continue to your workspace.</p></div>
         <label className="fld"><span>User name</span>
           <input id="lgUser" autoComplete="username" autoCapitalize="none" required autoFocus value={f.username}
                  onChange={e => setF({ ...f, username: e.target.value })} /></label>

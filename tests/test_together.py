@@ -201,6 +201,17 @@ def test_home_login_phone_and_dark(kraing, browser):
     page.goto(WEB + "/login")
     expect(page.locator("#lgUser")).to_be_visible()
     shot(page, "login")
+    # only the logo, two boxes and the button
+    assert page.locator("main.auth").inner_text().split() == ["ក្រាំង", "Kraing", "User", "name", "Password", "Sign", "in"]
+    page.set_viewport_size({"width": 390, "height": 844})
+    no_sideways_scroll(page)
+    shot(page, "login_phone")
+    page.evaluate("document.documentElement.dataset.theme = 'dark'")
+    page.locator("#lgUser").fill("nobody")
+    page.locator("#lgPass").fill("Wrong#123")
+    page.locator("#lgOk").click()
+    expect(page.get_by_role("alert").first).not_to_be_empty()
+    shot(page, "login_error_dark")
     assert all(u.startswith((WEB, "data:", "blob:")) for u in asked), "something is loaded from another website"
     phone = sign_in(browser, "admin", ADMIN, problems, viewport={"width": 390, "height": 844}, color_scheme="dark")
     phone.wait_for_url("**/tools")

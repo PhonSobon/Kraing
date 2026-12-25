@@ -37,9 +37,7 @@ export default function ChangePasswordPage() {
   return (
     <AuthLayout>
     {me && <form className="auth-card" onSubmit={submit} noValidate>
-      <div className="auth-head"><h1>Choose your password</h1></div>
-      <p className="muted">Welcome, <b>{me.name}</b> ({me.role_label}). You signed in with the default password from your
-        administrator. Choose your own to continue; nobody else, not even the administrator, will know it.</p>
+      <h1>Choose your own password</h1>
       <label className="fld"><span>Default password</span>
         <input type="password" autoComplete="current-password" autoFocus required value={f.current}
                onChange={e => setF({ ...f, current: e.target.value })} /></label>

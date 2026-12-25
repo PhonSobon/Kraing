@@ -10,7 +10,7 @@ const WAVE = Array.from({ length: 60 }, (_, i) => {
   return i % 21 > 17 ? 1 : 3 + 30 * word * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.9)));
 });
 
-export function SpeechSample() {
+function SpeechSample() {
   return (
     <svg className="sample" viewBox="0 0 420 130" aria-hidden="true">
       {WAVE.map((h, i) => <rect key={i} x={i * 7} y={42 - h} width="3.500" height={h * 2} rx="1.700" />)}
@@ -24,7 +24,7 @@ export function SpeechSample() {
   );
 }
 
-export function HandwritingSample() {
+function HandwritingSample() {
   return (
     <svg className="sample" viewBox="0 0 420 130" aria-hidden="true">
       {[42, 84, 126].map(y => <path key={y} className="rule" d={`M0 ${y}h420`} />)}

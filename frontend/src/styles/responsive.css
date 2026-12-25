@@ -94,17 +94,12 @@ img, video, canvas { max-width:100%; }
   .drp-cal { width:auto; }
 
   /* sign-in */
-  .auth-side { padding:12px; }
-  .auth-card { padding:20px; }
-  .auth-top-r { gap:6px; }
-  .auth-home { padding:6px; }
 }
 
 /* ---------- small phone ---------- */
 @media (max-width:380px) {
   .act-cards, .lp-stats, .lp-dash-cards { grid-template-columns:1fr; }
   .lp-stats li + li { border-left:1px solid var(--border); }
-  .auth-brand > span { display:none; }
 }
 
 /* ---------- touch screens ---------- */
