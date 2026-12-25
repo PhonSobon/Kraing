@@ -26,6 +26,20 @@ On macOS or Linux: `python3 -m venv .venv && .venv/bin/python kraing.py`.
 
 To use your own folder of handwriting photos, set `IMAGES_DIR` in `.env` (and `HANDWRITING_WORK` for an existing `workspace` folder).
 
+### Connect Claude, Hugging Face and more
+
+To let Claude read handwriting pages, you need a paid Claude plan. In PowerShell, on the computer that runs Kraing:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex    # install Claude Code, then open a new terminal
+claude auth login                          # sign in with your browser
+```
+
+Start Kraing again, open a page in **Handwriting** and click **Run draft page**.
+
+**[docs/connect.md](docs/connect.md)** has every step, also for macOS, Linux and servers, for Hugging Face, and help when something
+does not work.
+
 ### Put it on the internet for your team
 
 See **[docs/deploy.md](docs/deploy.md)**: from your own computer with `share.bat`, or on a server with Docker. `backup.bat` saves all the work.
@@ -60,7 +74,7 @@ It covers two jobs:
 **Annotation**
 - Upload many audio or video files at once; anything FFmpeg can read is converted to 16 kHz mono.
 - Waveform cut editor: fixed-length cuts (10 / 20 / 30 s), drag to crop, move boundaries (snapping to pauses), merge, skip, undo / redo, zoom.
-- Work is organised in **tasks** and **packages**, with Todo / Processed tabs, annotator tracking and duration statistics.
+- Work is organised in **tasks** and **packages**, with To annotate / To review / Done tabs, annotator tracking and duration statistics.
 - Dialogue support: cut a package into speaker turns, with a role per segment, speaker details (age group, gender, native speaker) and recording details (accent, domain, speech style, background sound, code switching …).
 - **Local speech recognition** drafts the text: [kiri-asr](https://github.com/mrrtmob/kiri-asr) runs on your CPU, for Khmer (also mixed with English) or English only.
 - **Normalized text** for training, made automatically: Khmer word segmentation with [khmercut](https://github.com/seanghay/khmercut), Khmer digits written 0-9, zero-width spaces removed. You can correct it by hand.
