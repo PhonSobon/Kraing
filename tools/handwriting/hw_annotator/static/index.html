@@ -9,10 +9,10 @@
 </head>
 <body>
 <header class="bar">
-  <a class="to-kraing" href="/tools/handwriting" title="Back to the handwriting menu">
+  <button class="to-kraing" id="btnMenu" aria-haspopup="dialog" title="All tools and features">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 8 11 5v19l-8 3zM11 5l5 3v19l-5-3zM16 8l8-3v19l-8 3zM24 5l5 3v19l-5-3z"/></svg>
     <span>Menu</span>
-  </a>
+  </button>
   <div class="brand">
     <span class="brand-km" lang="km">ពិនិត្យអក្សរដៃ</span>
     <span class="brand-en">Khmer handwriting review</span>
@@ -87,6 +87,8 @@
     </div>
   </section>
 </main>
+
+<dialog id="menuDialog" aria-label="Menu"></dialog>
 
 <dialog id="uploadDialog" aria-labelledby="uploadTitle">
   <form id="uploadForm">

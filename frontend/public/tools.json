@@ -1,0 +1,26 @@
+[
+  { "id": "speech", "km": "សំឡេង", "name": "Speech", "icon": "mic",
+    "features": [
+      {"href": "/upload", "label": "Upload and cut audio", "text": "Add long recordings and cut them into short clips.", "icon": "scissors", "perm": "audio.upload"},
+      {"href": "/upload?from=hub", "label": "Load from Hugging Face", "text": "Bring in a dataset that already has its text.", "icon": "download", "perm": "audio.upload"},
+      {"href": "/upload?from=folder", "label": "Load from a folder", "text": "Bring in audio files with their labels.", "icon": "database", "perm": "audio.upload"},
+      {"href": "/tasks", "label": "Tasks", "text": "Write the text with the speech model, correct it, review it and export it.", "icon": "list-checks"},
+      {"href": "/duplicates", "label": "Duplicates", "text": "Find audio that was added twice.", "icon": "copy", "perm": "task.manage"},
+      {"href": "/dashboard", "label": "Progress", "text": "See how much is done and who did it.", "icon": "chart", "perm": "task.manage"}
+    ] },
+  { "id": "handwriting", "km": "អក្សរដៃ", "name": "Handwriting", "icon": "file", "perm": "handwriting.review",
+    "features": [
+      {"href": "/handwriting?show=auto", "label": "Review pages", "text": "Correct the lines and text that Claude wrote.", "icon": "check-circle", "external": true},
+      {"href": "/handwriting?show=reviewed", "label": "Reviewed pages", "text": "Look again at the pages that are done.", "icon": "list-checks", "external": true},
+      {"href": "/handwriting?open=upload", "label": "Upload pages", "text": "Add photos, PDF or ZIP files.", "icon": "upload", "perm": "handwriting.manage", "external": true},
+      {"href": "/handwriting?open=draft", "label": "Run draft pages", "text": "Let Claude read the pages that are not started.", "icon": "recognize", "perm": "handwriting.manage", "external": true},
+      {"href": "/handwriting?open=moved", "label": "Moved-out pages", "text": "See math and other pages that were taken out, and bring them back.", "icon": "inbox", "perm": "handwriting.manage", "external": true},
+      {"href": "/handwriting?open=export", "label": "Export", "text": "Save line images and text on this computer.", "icon": "download", "perm": "handwriting.manage", "external": true},
+      {"href": "/handwriting?open=push", "label": "Push to Hugging Face", "text": "Send the reviewed lines to your dataset.", "icon": "database", "perm": "handwriting.manage", "external": true}
+    ] },
+  { "id": "admin", "name": "Administration", "icon": "settings", "perm": "users.manage",
+    "features": [
+      {"href": "/users", "label": "Users and roles", "text": "Add people and choose what they may do.", "icon": "users"},
+      {"href": "/activity", "label": "Activity", "text": "See who worked today and what was changed.", "icon": "activity"}
+    ] }
+]

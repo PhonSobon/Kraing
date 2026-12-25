@@ -1,5 +1,6 @@
-// The tools of Kraing and the features inside each one. The menu, the tools page and the page of each tool are all made
-// from this list: a new tool or feature is one entry here.
+// The tools of Kraing and the features inside each one. The list is public/tools.json: the menu, the tools page, the page
+// of each tool and the menu of the handwriting tool are all made from it. A new tool or feature is one entry there.
+import LIST from "../../public/tools.json";
 import type { IconName } from "@/components/icon-sprite";
 import { getJson } from "./api";
 
@@ -24,47 +25,19 @@ export interface Tool {
 const n = (x: number, one: string) => `${x.toLocaleString("en-US")} ${one}${x === 1 ? "" : "s"}`;
 const HW = "/handwriting";
 
-export const TOOLS: Tool[] = [
-  {
-    id: "speech", km: "សំឡេង", name: "Speech", icon: "mic",
-    features: [
-      { href: "/upload", label: "Upload and cut audio", text: "Add long recordings and cut them into short clips.", icon: "scissors", perm: "audio.upload" },
-      { href: "/upload?from=hub", label: "Load from Hugging Face", text: "Bring in a dataset that already has its text.", icon: "download", perm: "audio.upload" },
-      { href: "/upload?from=folder", label: "Load from a folder", text: "Bring in audio files with their labels.", icon: "database", perm: "audio.upload" },
-      { href: "/tasks", label: "Tasks", text: "Write the text with the speech model, correct it, review it and export it.", icon: "list-checks" },
-      { href: "/duplicates", label: "Duplicates", text: "Find audio that was added twice.", icon: "copy", perm: "task.manage" },
-      { href: "/dashboard", label: "Progress", text: "See how much is done and who did it.", icon: "chart", perm: "task.manage" },
-    ],
-    state: async () => {
-      const { tasks } = await getJson<{ tasks: unknown[] }>("/api/tasks");
-      return { text: tasks.length ? n(tasks.length, "task") : "No tasks yet", counts: { "/tasks": tasks.length } };
-    },
+const STATE: Record<string, Tool["state"]> = {
+  speech: async () => {
+    const { tasks } = await getJson<{ tasks: unknown[] }>("/api/tasks");
+    return { text: tasks.length ? n(tasks.length, "task") : "No tasks yet", counts: { "/tasks": tasks.length } };
   },
-  {
-    id: "handwriting", km: "អក្សរដៃ", name: "Handwriting", icon: "file", perm: "handwriting.review",
-    features: [
-      { href: `${HW}?show=auto`, label: "Review pages", text: "Correct the lines and text that Claude wrote.", icon: "check-circle", external: true },
-      { href: `${HW}?show=reviewed`, label: "Reviewed pages", text: "Look again at the pages that are done.", icon: "list-checks", external: true },
-      { href: `${HW}?open=upload`, label: "Upload pages", text: "Add photos, PDF or ZIP files.", icon: "upload", perm: "handwriting.manage", external: true },
-      { href: `${HW}?open=draft`, label: "Run draft pages", text: "Let Claude read the pages that are not started.", icon: "recognize", perm: "handwriting.manage", external: true },
-      { href: `${HW}?open=moved`, label: "Moved-out pages", text: "See math and other pages that were taken out, and bring them back.", icon: "inbox", perm: "handwriting.manage", external: true },
-      { href: `${HW}?open=export`, label: "Export", text: "Save line images and text on this computer.", icon: "download", perm: "handwriting.manage", external: true },
-      { href: `${HW}?open=push`, label: "Push to Hugging Face", text: "Send the reviewed lines to your dataset.", icon: "database", perm: "handwriting.manage", external: true },
-    ],
-    state: async () => {
-      const { counts: c } = await getJson<{ counts: Record<string, number> }>(`${HW}/api/images`);
-      return { text: `${n(c.auto, "page")} to review`,
-               counts: { [`${HW}?show=auto`]: c.auto, [`${HW}?show=reviewed`]: c.reviewed, [`${HW}?open=draft`]: c.todo + c.error } };
-    },
+  handwriting: async () => {
+    const { counts: c } = await getJson<{ counts: Record<string, number> }>(`${HW}/api/images`);
+    return { text: `${n(c.auto, "page")} to review`,
+             counts: { [`${HW}?show=auto`]: c.auto, [`${HW}?show=reviewed`]: c.reviewed, [`${HW}?open=draft`]: c.todo + c.error } };
   },
-  {
-    id: "admin", name: "Administration", icon: "settings", perm: "users.manage",
-    features: [
-      { href: "/users", label: "Users and roles", text: "Add people and choose what they may do.", icon: "users" },
-      { href: "/activity", label: "Activity", text: "See who worked today and what was changed.", icon: "activity" },
-    ],
-  },
-];
+};
+
+export const TOOLS: Tool[] = (LIST as Tool[]).map(t => ({ ...t, state: STATE[t.id] }));
 
 export const NOT_RUNNING = "This tool is not running. Start Kraing again with start.bat.";
 

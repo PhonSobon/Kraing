@@ -33,7 +33,7 @@ drafts, exporting and pushing are for managers only.
 
 ### Add another tool
 
-1. Add one entry to [`frontend/src/lib/tools.ts`](frontend/src/lib/tools.ts).
+1. Add one entry to [`frontend/public/tools.json`](frontend/public/tools.json).
    It then shows on the tools page and in the menu, with its features inside it.
 2. A tool that is a program of its own also gets a line in `rewrites()` of `frontend/next.config.ts` and in `parts` of `kraing.py`.
    It can ask `/api/auth/me` who is signed in, as [`tools/handwriting/hw_annotator/platform.py`](tools/handwriting/hw_annotator/platform.py) does.

@@ -389,6 +389,53 @@ function ask(dialog) {
 for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
 $("btnKeys").onclick = () => ask($("keysDialog"));
 
+// ---------- menu of Kraing (only inside the platform) ----------
+// The same list as the menu of the other pages: a click on a tool opens or closes the list of its features.
+$("btnMenu").onclick = async () => {
+  const menu = $("menuDialog");
+  try {
+    if (!menu.childElementCount) {
+      const [tools, { user }] = await Promise.all([api("GET", "/tools.json"), api("GET", "/api/auth/me")]);
+      const may = (x) => !x.perm || user.permissions.includes(x.perm);
+      const link = (cls, text, href) => Object.assign(document.createElement("a"), { className: cls, textContent: text, href });
+      menu.replaceChildren(link("menu-top", "All tools", "/tools"), ...tools.filter(may).map((t) => {
+        const box = document.createElement("details"), name = document.createElement("summary");
+        name.textContent = t.name;
+        box.open = t.id === "handwriting";
+        box.append(name, ...t.features.filter(may).map((f) => link("menu-item", f.label, f.href)));
+        return box;
+      }));
+    }
+    for (const a of menu.querySelectorAll("a"))
+      a.toggleAttribute("aria-current", !!$("filter").value && a.search === "?show=" + $("filter").value);
+    menu.showModal();
+  } catch (e) { complain(e); }
+};
+$("menuDialog").onclick = async (e) => {
+  if (e.target === $("menuDialog")) return $("menuDialog").close();  // beside the menu
+  const a = e.target.closest("a");
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  $("menuDialog").close();
+  try {
+    if (a.pathname === "/handwriting") return await followLink(a.search);
+    if (isDirty()) await save();
+    location.href = a.href;
+  } catch (err) { complain(err); }
+};
+/** ?show=reviewed shows only those pages, ?open=upload opens that window. */
+async function followLink(search) {
+  const link = new URLSearchParams(search), show = link.get("show"), start = MENU_LINK[link.get("open")];
+  if (start && me.owner) return $(start).click();
+  if (!STATUS_NAME[show]) return;
+  $("filter").value = show;
+  $("search").value = "";
+  const fits = items.filter((i) => i.status === show), first = fits.find((i) => !busyPages.has(i.id)) || fits[0];
+  if (!first) toast(`No pages here: ${STATUS_NAME[show].toLowerCase()}.`);
+  else if (item(current)?.status !== show) await open(first.id);
+  renderList();
+}
+
 // ---------- upload ----------
 // One row per chosen file: { file, state: "wait" | "send" | "read" | "done" | "bad", part: 0..1, text, notes }
 let uploading = false, picked = [];
