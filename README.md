@@ -20,7 +20,7 @@ Install [Python](https://www.python.org/downloads/), [Node.js](https://nodejs.or
 
 1. Download this project and double-click **`start.bat`**. The first start installs everything, which takes several minutes.
 2. It makes a `.env` file. Your user name is `admin`; the password is the line `ADMIN_PASSWORD` in that file.
-3. The browser opens **http://localhost:3000**. Sign in and choose a tool.
+3. The browser opens **http://localhost:3000**. Sign in, choose Speech or Handwriting, then the feature you need.
 
 On macOS or Linux: `python3 -m venv .venv && .venv/bin/python kraing.py`.
 
@@ -33,8 +33,8 @@ drafts, exporting and pushing are for managers only.
 
 ### Add another tool
 
-1. Add one entry to [`frontend/src/lib/tools.ts`](frontend/src/lib/tools.ts) (and, if you like, a sample picture in `components/Book.tsx`).
-   It then shows on the tools page and the home page. Add its pages to the menu in `components/Shell.tsx`.
+1. Add one entry to [`frontend/src/lib/tools.ts`](frontend/src/lib/tools.ts).
+   It then shows on the tools page and in the menu, with its features inside it.
 2. A tool that is a program of its own also gets a line in `rewrites()` of `frontend/next.config.ts` and in `parts` of `kraing.py`.
    It can ask `/api/auth/me` who is signed in, as [`tools/handwriting/hw_annotator/platform.py`](tools/handwriting/hw_annotator/platform.py) does.
 3. Permissions are in `backend/api/auth/roles.py`.
@@ -164,7 +164,7 @@ kiri-asr is downloaded from Hugging Face (about 265 MB) the first time you trans
 
 ## Users and roles
 
-There is no sign-up: everyone signs in with an account the administrator made. The administrator comes from `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD` in `.env`; it is created at start-up and its password can only be changed there (then restart). The administrator adds the other users under **Administration → Users & Roles** with a **default password**; managers, annotators, reviewers and viewers must choose their own password the first time they sign in. **Administration → Activity & Status** shows every user's status (online, never signed in, still on the default password, deactivated), who worked today and who did not, and the full activity log. The **Team** tab of **Speech → Dashboard** (administrators) shows what each user produced in a period (all time, today, 7 / 30 days or chosen dates): hours annotated, packages completed and in progress, how many times their packages were returned (errors) and how many were accepted, the reviews they made, and the dataset clips they accepted or rejected. Every password must be **8 to 12 characters** with an upper-case letter, a lower-case letter, a number and a special character (such as `! @ # $ %`), no spaces, and must not contain the user name.
+There is no sign-up: everyone signs in with an account the administrator made. The administrator comes from `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD` in `.env`; it is created at start-up and its password can only be changed there (then restart). The administrator adds the other users under **Administration → Users and roles** with a **default password**; managers, annotators, reviewers and viewers must choose their own password the first time they sign in. **Administration → Activity** shows every user's status (online, never signed in, still on the default password, deactivated), who worked today and who did not, and the full activity log. The **Team** tab of **Speech → Progress** (administrators) shows what each user produced in a period (all time, today, 7 / 30 days or chosen dates): hours annotated, packages completed and in progress, how many times their packages were returned (errors) and how many were accepted, the reviews they made, and the dataset clips they accepted or rejected. Every password must be **8 to 12 characters** with an upper-case letter, a lower-case letter, a number and a special character (such as `! @ # $ %`), no spaces, and must not contain the user name.
 
 | Role | What it can do |
 |---|---|
@@ -339,7 +339,7 @@ Edition for personal use and research, not for commercial use.** For commercial 
 
 **Libraries:** [Flask](https://flask.palletsprojects.com/) · [ONNX Runtime](https://onnxruntime.ai/) · [huggingface_hub](https://github.com/huggingface/huggingface_hub) · [PyArrow](https://arrow.apache.org/docs/python/) · [pydub](https://github.com/jiaaro/pydub) · [soundfile](https://github.com/bastibe/python-soundfile) · [soxr](https://github.com/dofuuz/python-soxr) · [NumPy](https://numpy.org/) · [PyYAML](https://pyyaml.org/) · [khmercut](https://github.com/seanghay/khmercut)
 
-**Fonts** (SIL Open Font License): Kantumruy Pro, Moul, Fasthand, Noto Serif Khmer
+**Fonts** (SIL Open Font License): Kantumruy Pro, Moul, Noto Serif Khmer
 
 ## Author
 

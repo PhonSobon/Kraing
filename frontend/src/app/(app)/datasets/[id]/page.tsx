@@ -6,5 +6,5 @@ import { useRouter } from "next/navigation";
 export default function DatasetsMoved() {
   const router = useRouter();
   useEffect(() => { router.replace("/upload"); }, [router]);
-  return <div className="boot muted">Datasets are loaded in Load Data now…</div>;
+  return <div className="boot muted">Opening…</div>;
 }

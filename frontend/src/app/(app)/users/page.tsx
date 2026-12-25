@@ -1,5 +1,5 @@
 "use client";
-// Users & Roles (Administrator only): add users with a default password, change their full name and role in the
+// Users and roles (Administrator only): add users with a default password, change their full name and role in the
 // table, deactivate, set a new default password, delete. Users replace the default with their own at the next sign-in; administrators do not change
 // their own password (the one of .env is set there). The server keeps at least one active administrator.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -19,7 +19,7 @@ interface UserRow {
 interface RoleRow { id: string; label: string; description: string; permissions: string[] }
 
 const PERM_TEXT: Record<string, string> = {
-  "users.manage": "Manage users and roles", "audio.upload": "Load Data, make tasks", "task.manage": "Assign people, delete tasks",
+  "users.manage": "Manage users and roles", "audio.upload": "Load audio, make tasks", "task.manage": "Assign people, delete tasks",
   "task.view_all": "See every task", "task.annotate": "Annotate packages", "task.review": "Review packages (accept / return)",
   "asr.run": "Run the ASR", "data.export": "Download ZIPs", "hub.push": "Push to Hugging Face",
   "dataset.manage": "Import / check / delete datasets", "dataset.view_all": "See every dataset",
@@ -29,7 +29,7 @@ const PERM_TEXT: Record<string, string> = {
 const PERM_ORDER = Object.keys(PERM_TEXT);
 
 export default function UsersPage() {
-  useCrumbs([["Administration"], ["Users & Roles"]]);
+  useCrumbs([["Administration", "/tools/admin"], ["Users and roles"]]);
   const { me, can } = useSession();
   const { notify, askConfirm } = useNotify();
   const router = useRouter();
@@ -89,7 +89,7 @@ export default function UsersPage() {
   return (
     <section>
       <div className="panel headcard">
-        <h2>Users &amp; Roles</h2>
+        <h2>Users and roles</h2>
         <p>There is no sign-up: you add every account here with a <b>default password</b>. Everyone except administrators
           must replace it with their own password the first time they sign in. The role decides what they can do; project
           managers then add annotators and reviewers to tasks and datasets.</p>

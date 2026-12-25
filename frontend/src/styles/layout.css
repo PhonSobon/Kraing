@@ -7,14 +7,6 @@
 .brand svg { width:30px; height:30px; flex:none; color:var(--orpiment); }
 .brand .moul { font-size:16px; line-height:1.5; }
 .brand small { display:block; font-weight:400; font-size:var(--fs-xs); color:#a5c5b9; }
-.nav-group { padding:4px 0; }
-.nav-head { width:100%; height:auto; display:flex; align-items:center; gap:10px; padding:12px 20px 6px; background:none; border:0;
-            color:#a5c5b9; font-size:var(--fs-xs); font-weight:600; border-radius:0; justify-content:flex-start; }
-.nav-head:hover:not(:disabled) { background:none; color:#fff; }
-.nav-head .i { width:14px; height:14px; }
-.nav-head .caret { margin-left:auto; display:inline-flex; transition:transform .2s; }
-.nav-group.closed .caret { transform:rotate(180deg); }
-.nav-group.closed .nav-item { display:none; }
 .sidebar a.nav-item { display:flex; align-items:center; gap:12px; margin:2px 12px; padding:9px 12px; font-size:var(--fs-md); color:#d5e5de;
             text-decoration:none; border-radius:var(--r); position:relative; }
 .nav-item .i { width:18px; height:18px; color:#a5c5b9; transition:color .15s; }

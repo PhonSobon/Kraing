@@ -87,7 +87,7 @@ export function FolderUploadPanel() {
       await api(`/api/tasks/${ds.id}/finish`, {});
     } catch (e: any) {
       setProgress(null);
-      return notify(`Loading stopped after ${done} of ${send.length} files: ${e.message}. The files already sent stay in the task “${ds.name}” — delete it in My Tasks and load again.`, "error", 0);
+      return notify(`Loading stopped after ${done} of ${send.length} files: ${e.message}. The files already sent stay in the task “${ds.name}” — delete it in Tasks and load again.`, "error", 0);
     }
     setProgress(null); setScan(null);
     notify(`Loaded ${added} clips into the task “${ds.name}” — each clip is a package with its text; assign the people in Members.`, "success");

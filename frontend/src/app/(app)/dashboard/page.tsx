@@ -25,7 +25,7 @@ export default function DashboardPage() {
   const [tab, setTab] = useState<Tab>("projects");
   const [refresh, setRefresh] = useState(0);
   const current = tabs.find(t => t.id === tab) || tabs[0];
-  useCrumbs([["Speech"], ["Dashboard"], [current?.label || ""]]);
+  useCrumbs([["Speech", "/tools/speech"], ["Progress"], [current?.label || ""]]);
 
   useEffect(() => {
     if (!can("task.manage") && !can("users.manage")) { router.replace("/tasks"); return; }
@@ -43,7 +43,7 @@ export default function DashboardPage() {
     <section className="activity dash">
       <header className="dash-head">
         <div>
-          <h2>Dashboard</h2>
+          <h2>Progress</h2>
           <p>{current.text} Updates every minute.</p>
         </div>
         <button className="sec" onClick={() => setRefresh(n => n + 1)}><Icon name="restore" /> Refresh</button>

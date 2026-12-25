@@ -98,8 +98,7 @@ img, video, canvas { max-width:100%; }
 
 /* ---------- small phone ---------- */
 @media (max-width:380px) {
-  .act-cards, .lp-stats, .lp-dash-cards { grid-template-columns:1fr; }
-  .lp-stats li + li { border-left:1px solid var(--border); }
+  .act-cards { grid-template-columns:1fr; }
 }
 
 /* ---------- touch screens ---------- */
@@ -113,9 +112,4 @@ img, video, canvas { max-width:100%; }
 
 /* home navbar with six links: compact between the full bar and the phone menu */
 @media (max-width:1180px) and (min-width:901px) {
-  .lp-brand small { display:none; }
-  .lp-nav-in { gap:10px; }
-  .lp-links a { padding:7px 9px; font-size:13px; }
-  .lp-nav .lp-btn { padding:0 12px; }
-  .lp-nav .theme-switch button { min-width:26px; padding:0 5px; }
 }

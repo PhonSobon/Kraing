@@ -1,5 +1,5 @@
 "use client";
-// My Tasks: one card per task the user may see, search, pagination, delete (managers). A manager pushes a task to
+// Tasks: one card per task the user may see, search, pagination, delete (managers). A manager pushes a task to
 // the annotators (Push to annotators); they find it under "Available to pull" and join it with Pull dataset.
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -22,7 +22,7 @@ const SHOW: Record<string, { label: string; test: (t: TaskSummary) => boolean }>
 };
 
 export default function TasksPage() {
-  useCrumbs([["Speech"], ["My Tasks"]]);
+  useCrumbs([["Speech", "/tools/speech"], ["Tasks"]]);
   const { can, nameOf } = useSession();
   const { notify, askConfirm } = useNotify();
   const router = useRouter();
@@ -78,7 +78,7 @@ export default function TasksPage() {
   return (
     <section>
       <div className="panel headcard">
-        <h2>My Tasks</h2>
+        <h2>Tasks</h2>
         <p>Each task is a batch of audio pushed from Upload &amp; Crop. Annotators complete its packages and reviewers
           accept them or return them with a note.</p>
       </div>
@@ -119,7 +119,7 @@ export default function TasksPage() {
           {(q || show) && <button type="button" className="sec" onClick={() => { setQ(""); setShow(""); setPage(1); }}>Clear</button>}
           <span className="spacer" />
           <span className="count-note">{list.length === mine.length ? `${list.length} tasks` : `${list.length} of ${mine.length} tasks`}</span>
-          {can("audio.upload") && <button onClick={() => router.push("/upload")}><Icon name="plus" /> Load Data</button>}
+          {can("audio.upload") && <button onClick={() => router.push("/upload")}><Icon name="plus" /> New task</button>}
         </div>
         <div className="cards">
           {shown.map(t => {
@@ -163,7 +163,7 @@ export default function TasksPage() {
         </div>
         {tasks && !list.length && (
           <div className="empty">{error || (q || show ? "No task matches these filters."
-            : can("audio.upload") ? "No tasks yet — make one in “Load Data”: upload and cut audio, or load a Hugging Face dataset or a local folder."
+            : can("audio.upload") ? "No tasks yet — make one: upload and cut audio, or load a Hugging Face dataset or a local folder."
             : open.length ? "No task is assigned to you yet — pull a dataset above, or ask your project manager."
             : "No task is assigned to you yet — ask your project manager to push a dataset to annotators.")}</div>
         )}

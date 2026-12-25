@@ -1,4 +1,4 @@
-// The six roles as the UI shows them (home page, Users & Roles, account menu). The server decides what each role may
+// The six roles as the UI shows them (home page, Users and roles, account menu). The server decides what each role may
 // really do (backend/auth/roles.py); keep the texts in step with it.
 import type { Role } from "./types";
 

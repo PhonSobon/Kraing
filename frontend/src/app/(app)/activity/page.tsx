@@ -1,5 +1,5 @@
 "use client";
-// Activity & Status (Administrator only): every user of every role with their status (online, signed out, never
+// Activity (Administrator only): every user of every role with their status (online, signed out, never
 // signed in, default password, deactivated) and how much they did today / this week, and the full activity log
 // (sign-ins, wrong passwords, every change) with filters. Refreshes every 30 s. ReportPanel downloads an Excel report
 // of everyone for a week, a month or any period.
@@ -35,7 +35,7 @@ const STATUS: Record<Status, [string, string]> = {
 const NO_FILTER = { username: "", role: "", action: "", since: "", until: "", q: "" };
 
 export default function ActivityPage() {
-  useCrumbs([["Administration"], ["Activity & Status"]]);
+  useCrumbs([["Administration", "/tools/admin"], ["Activity"]]);
   const { can } = useSession();
   const { notify } = useNotify();
   const router = useRouter();
@@ -46,7 +46,7 @@ export default function ActivityPage() {
   const [per, setPer] = useState(50);
   const [userView, setUserView] = useState({ role: "", status: "", q: "" });
 
-  useEffect(() => {   // /activity?user=ana (from Users & Roles)
+  useEffect(() => {   // /activity?user=ana (from Users and roles)
     const u = new URLSearchParams(location.search).get("user");
     if (u) setFilter(f => ({ ...f, username: u }));
   }, []);

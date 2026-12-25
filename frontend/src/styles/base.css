@@ -2,7 +2,6 @@
 @font-face { font-family:"Kantumruy Pro"; font-weight:400; font-display:swap; src:url(/fonts/KantumruyPro-400.ttf); }
 @font-face { font-family:"Kantumruy Pro"; font-weight:500 700; font-display:swap; src:url(/fonts/KantumruyPro-600.ttf); }
 @font-face { font-family:Moul; font-display:swap; src:url(/fonts/Moul.ttf); }
-@font-face { font-family:Fasthand; font-display:swap; src:url(/fonts/Fasthand.ttf); }
 
 /* Base: design tokens, typography, form controls, shared widgets.
    One type scale for every page: --fs-xs 12 (captions, badges, table heads) · --fs-md 14 (body, buttons, inputs,

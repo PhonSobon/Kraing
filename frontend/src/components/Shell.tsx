@@ -2,36 +2,21 @@
 // Platform shell: top bar (brand, save status, account menu), left menu, breadcrumbs.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { isStrong, MAX_PASSWORD } from "@/lib/password";
 import { roleInfo } from "@/lib/roles";
 import { Icon } from "./Icon";
 import { BrandName, Logo } from "./Logo";
 import { PasswordRules } from "./PasswordRules";
-import type { IconName } from "./icon-sprite";
 import { useNotify } from "./notify";
 import { useSession } from "./session";
+import { SideMenu } from "./SideMenu";
 import { ThemeSwitch } from "./theme";
 
-// Every link has its own icon; the group headings are plain labels. The Dashboard has a Projects and (for
-// administrators) a Team tab - the former Work Dashboard (/work redirects there).
-const MENU: { head: string; perm?: string; items: { href: string; label: string; icon: IconName; perm?: string; external?: boolean }[] }[] = [
-  { head: "Kraing", items: [{ href: "/tools", label: "All tools", icon: "dashboard" }] },
-  { head: "Handwriting", perm: "handwriting.review", items: [{ href: "/handwriting", label: "Review pages", icon: "file", external: true }] },
-  { head: "Speech", items: [{ href: "/dashboard", label: "Dashboard", icon: "chart", perm: "task.manage" },
-                               { href: "/tasks", label: "My Tasks", icon: "list-checks" }] },
-  { head: "Speech data", perm: "audio.upload", items: [{ href: "/upload", label: "Load Data", icon: "upload" },
-                                                { href: "/duplicates", label: "Duplicates", icon: "copy", perm: "task.manage" }] },
-  { head: "Administration", perm: "users.manage",
-    items: [{ href: "/users", label: "Users & Roles", icon: "users" },
-            { href: "/activity", label: "Activity & Status", icon: "activity" }] },
-];
-
 export function Shell({ children }: { children: ReactNode }) {
-  const { me, can, crumbs, save } = useSession();
+  const { me, crumbs, save } = useSession();
   const path = usePathname();
-  const [closed, setClosed] = useState<Set<string>>(new Set());
   const [side, setSide] = useState<"" | "hidden" | "open">("");
   const [menu, setMenu] = useState(false);
   const [pw, setPw] = useState(false);
@@ -67,19 +52,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Logo />
             <BrandName />
           </Link>
-          {MENU.filter(g => !g.perm || can(g.perm)).map(g => (
-            <div key={g.head} className={`nav-group${closed.has(g.head) ? " closed" : ""}`}>
-              <button className="nav-head" type="button" onClick={() => setClosed(c => {
-                const n = new Set(c); n.has(g.head) ? n.delete(g.head) : n.add(g.head); return n; })}>
-                {g.head} <span className="caret"><Icon name="chevron-up" /></span>
-              </button>
-              {g.items.filter(it => !it.perm || can(it.perm)).map(it => (
-                it.external ? <a key={it.href} className="nav-item" href={it.href}><Icon name={it.icon} /> {it.label}</a> :
-                <Link key={it.href} className={`nav-item${path === it.href || path.startsWith(it.href + "/") ? " on" : ""}`} href={it.href}>
-                  <Icon name={it.icon} /> {it.label}</Link>
-              ))}
-            </div>
-          ))}
+          <Suspense><SideMenu /></Suspense>
           <div className="side-foot"><b>{me.name || me.username}</b>{me.role_label}</div>
         </nav>
 
@@ -113,7 +86,6 @@ export function Shell({ children }: { children: ReactNode }) {
                     ? <div className="me-note muted">Your password is set by the system (.env) and cannot be changed here.</div>
                     : <button type="button" className="me-item" role="menuitem" onClick={() => { setMenu(false); setPw(true); }}>Change password</button>}
                   <div className="me-theme"><span>Theme</span><ThemeSwitch labels /></div>
-                  <Link className="me-item" role="menuitem" href="/" onClick={() => setMenu(false)}>Home page</Link>
                   <button type="button" className="me-item" role="menuitem" onClick={logout}>Sign out</button>
                 </div>
               )}

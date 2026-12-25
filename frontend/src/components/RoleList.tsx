@@ -1,4 +1,4 @@
-// The roles as a list: colour mark, name, what the role does, and (on Users & Roles) what it may do in detail.
+// The roles as a list: colour mark, name, what the role does, and (on Users and roles) what it may do in detail.
 import type { ReactNode } from "react";
 import { ROLES } from "@/lib/roles";
 

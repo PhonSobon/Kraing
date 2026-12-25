@@ -61,7 +61,7 @@ export function ensureParts(c: Crop) {
   syncCrop(c);
 }
 
-/** c.text / norm / role / state summarize the parts (what My Tasks counts and older exports read) */
+/** c.text / norm / role / state summarize the parts (what Tasks counts and older exports read) */
 export function syncCrop(c: Crop) {
   const parts = liveParts(c);
   c.text = parts.map(p => (p.text || "").trim()).filter(Boolean).join(" ");

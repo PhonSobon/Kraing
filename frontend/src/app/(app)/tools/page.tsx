@@ -1,31 +1,36 @@
 "use client";
-// The first page after signing in: choose a tool.
+// The first page after signing in: choose a tool. Its features are on the next page.
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Book } from "@/components/Book";
+import { Icon } from "@/components/Icon";
 import { useCrumbs, useSession } from "@/components/session";
-import { TOOLS } from "@/lib/tools";
+import { NOT_RUNNING, toolsFor } from "@/lib/tools";
 
 export default function ToolsPage() {
   const { can } = useSession();
-  const [state, setState] = useState<Record<string, { text: string; bad?: boolean }>>({});
+  const [state, setState] = useState<Record<string, string>>({});
   useCrumbs([["All tools"]]);
-  const tools = TOOLS.filter(t => !t.perm || can(t.perm));
-  const ids = tools.map(t => t.id).join();
+  const tools = toolsFor(can).filter(t => t.id !== "admin");
 
   useEffect(() => {
     let on = true;
-    for (const t of TOOLS.filter(x => ids.split(",").includes(x.id))) {
-      t.state().then(text => text || "", () => null).then(text => {
-        if (on) setState(s => ({ ...s, [t.id]: text === null ? { text: "This tool is not running. Start Kraing again with start.bat.", bad: true } : { text } }));
-      });
-    }
+    for (const t of toolsFor(can)) t.state?.().then(s => s.text, () => NOT_RUNNING).then(text => { if (on) setState(s => ({ ...s, [t.id]: text })); });
     return () => { on = false; };
-  }, [ids]);
+  }, [can]);
 
   return (
-    <div className="tools">
+    <section className="tools">
       <h1>Choose a tool</h1>
-      <Book tools={tools} state={state} />
-    </div>
+      <div className="tool-tiles">
+        {tools.map(t => (
+          <Link key={t.id} className="tool-tile" href={`/tools/${t.id}`} data-tool={t.id}>
+            <span className="tool-icon"><Icon name={t.icon} /></span>
+            <b>{t.name}</b>
+            <span lang="km">{t.km}</span>
+            <small role="status">{state[t.id] ?? "\u00a0"}</small>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

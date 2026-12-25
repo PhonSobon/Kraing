@@ -4,8 +4,8 @@
 //                       ones to a new task (the annotators transcribe them, with the ASR's help)
 //   Hugging Face        a dataset that already has its text (HubLoadPanel)  } one package per clip, text filled in,
 //   Local folder        audio files + their labels (FolderUploadPanel)      } no speech recognition needed
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CutEditorPanel } from "@/components/CutEditorPanel";
 import { FolderUploadPanel } from "@/components/FolderUploadPanel";
@@ -29,9 +29,20 @@ const ready = (it: Item) => !it.uploading && !it.error && !!it.id;
 const isPicked = (it: Item) => ready(it) && (it.pick ?? isCut(it));   // what the user chose, else "is it cut yet"
 let keySeq = 0;
 
-export default function UploadPage() {
-  useCrumbs([["Speech data"], ["Load Data"]]);
-  const [source, setSource] = useState<"audio" | "hub" | "folder">("audio");
+type Source = "audio" | "hub" | "folder";
+const SOURCE_NAME: Record<Source, string> = { audio: "Upload and cut audio", hub: "Load from Hugging Face", folder: "Load from a folder" };
+const SOURCE_TEXT: Record<Source, string> = {
+  audio: "Add long recordings, cut them into short clips, then push them to a task.",
+  hub: "Choose a dataset that already has its text. Each clip gets its text filled in, so annotators only check it.",
+  folder: "Choose audio files with their labels. Each clip gets its text filled in, so annotators only check it.",
+};
+
+export default function UploadPage() { return <Suspense><LoadData /></Suspense>; }
+
+function LoadData() {
+  const from = useSearchParams().get("from");
+  const source: Source = from === "hub" || from === "folder" ? from : "audio";     // chosen in the menu
+  useCrumbs([["Speech", "/tools/speech"], [SOURCE_NAME[source]]]);
   const { can } = useSession();
   const { notify, askConfirm } = useNotify();
   const router = useRouter();
@@ -127,7 +138,7 @@ export default function UploadPage() {
 
   const removeItem = async (it: Item) => {
     if (it.error) return update(l => l.filter(x => x.key !== it.key));       // failed upload: just the row
-    if (!await askConfirm(`Remove “${it.name}” from Load Data? Its audio and cuts will be deleted.`, { title: "Remove audio", ok: "Remove", danger: true })) return;
+    if (!await askConfirm(`Remove “${it.name}” from the list? Its audio and cuts will be deleted.`, { title: "Remove audio", ok: "Remove", danger: true })) return;
     try { await del(`/api/audios/${it.id}`); } catch (e: any) { return notify("Delete failed: " + e.message, "error"); }
     notify(`“${it.name}” removed.`, "success");
     thumbs.delete(it.id!);
@@ -214,18 +225,8 @@ export default function UploadPage() {
   return (
     <section>
       <div className="panel headcard">
-        <h2>Load Data</h2>
-        <p>Fill a task with speech to annotate. <b>Upload &amp; cut audio</b>: long recordings without text — cut them on the
-          waveform and push them to a task. <b>Hugging Face</b> or <b>Local folder</b>: clips that already have their text —
-          each clip becomes a package with the text filled in, so annotators only check it (no speech recognition needed).</p>
-      </div>
-
-      <div className="load-sources" role="tablist" aria-label="Where the data comes from">
-        {([["audio", "upload", "Upload & cut audio", "Recordings without text"],
-           ["hub", "download", "Hugging Face", "A dataset with its text"],
-           ["folder", "inbox", "Local folder", "Audio files + labels"]] as const).map(([k, icon, label, sub]) => (
-          <button key={k} type="button" role="tab" aria-selected={source === k} className={`load-src${source === k ? " on" : ""}`}
-                  onClick={() => setSource(k)}><Icon name={icon} /><span><b>{label}</b><small>{sub}</small></span></button>))}
+        <h2>{SOURCE_NAME[source]}</h2>
+        <p>{SOURCE_TEXT[source]}</p>
       </div>
 
       {source === "hub" && <HubLoadPanel />}

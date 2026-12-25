@@ -113,13 +113,28 @@ def test_admin_uses_both_tools(kraing, browser):
     page = sign_in(browser, "admin", ADMIN, problems)
     page.wait_for_url("**/tools")
     hand = page.locator('[data-tool="handwriting"]')
-    expect(hand).to_contain_text("2 pages to review, 0 reviewed")
-    expect(page.locator('[data-tool="speech"]')).to_contain_text("No tasks in your list yet")
+    expect(hand).to_contain_text("0 pages to review")
+    expect(page.locator('[data-tool="speech"]')).to_contain_text("No tasks yet")
     no_sideways_scroll(page)
     shot(page, "tools")
 
-    hand.get_by_role("link", name="Open handwriting").click()
-    page.wait_for_url("**/handwriting**")
+    # Handwriting shows its own features, in the page and in the menu, and none of Speech
+    hand.click()
+    page.wait_for_url("**/tools/handwriting")
+    expect(page.locator(".features li")).to_have_count(7)
+    expect(page.locator(".nav-sub")).to_have_count(1)
+    expect(page.locator(".nav-sub a")).to_have_count(7)
+    shot(page, "handwriting_features")
+    # each link opens its own window of the tool
+    for name, window in (("Run draft pages", "#batchDialog"), ("Moved-out pages", "#removedDialog"), ("Export", "#exportDialog"),
+                         ("Push to Hugging Face", "#hubDialog"), ("Upload pages", "#uploadDialog")):
+        page.locator(".features").get_by_role("link", name=name).click()
+        page.wait_for_url("**/handwriting**")
+        expect(page.locator(window)).to_be_visible()
+        if window != "#uploadDialog":
+            page.go_back()
+            page.wait_for_url("**/tools/handwriting")
+    page.locator("#uploadDialog [data-close]").first.click()
     expect(page.locator("#list li")).to_have_count(2)
     for _ in range(200):
         if page.evaluate("img.naturalWidth > 0"):
@@ -147,11 +162,31 @@ def test_admin_uses_both_tools(kraing, browser):
     page.reload()
     expect(page.get_by_label("Text of line 1", exact=True)).to_have_value("អក្សរខ្មែរ")
     no_sideways_scroll(page)
-    page.get_by_role("link", name="All tools").click()
-    page.wait_for_url("**/tools")
-    page.locator('[data-tool="speech"]').get_by_role("link", name="Open speech").click()
-    page.wait_for_url("**/tasks")
-    expect(page.locator(".sidebar")).to_contain_text("Review pages")
+    page.get_by_role("link", name="Menu", exact=True).click()
+    page.wait_for_url("**/tools/handwriting")
+    expect(page.locator(".features li").first).to_contain_text("1")          # the page drawn above waits for review
+    page.locator(".features").get_by_role("link", name="Review pages").click()
+    page.wait_for_url("**/handwriting**")
+    expect(page.locator("#list li")).to_have_count(1)
+    page.get_by_role("link", name="Menu", exact=True).click()
+    # Speech: the menu changes to its features, and marks the one that is open
+    page.locator(".side-menu").get_by_role("link", name="Speech").click()
+    page.wait_for_url("**/tools/speech")
+    expect(page.locator(".features li")).to_have_count(6)
+    expect(page.locator(".sidebar")).not_to_contain_text("Review pages")
+    ends = page.locator(".features li > a > .i:last-child").evaluate_all("l => l.map(e => Math.round(e.getBoundingClientRect().right))")
+    assert len(ends) == 6 and len(set(ends)) == 1                             # the arrows stand in one column
+    shot(page, "speech_features")
+    for name, path, title in (("Upload and cut audio", "/upload", "Upload and cut audio"), ("Load from a folder", "/upload?from=folder", "Load from a folder"),
+                              ("Load from Hugging Face", "/upload?from=hub", "Load from Hugging Face"), ("Duplicates", "/duplicates", "Duplicates"),
+                              ("Progress", "/dashboard", "Progress"), ("Tasks", "/tasks", "Tasks")):
+        page.locator(".nav-sub").get_by_role("link", name=name, exact=True).click()
+        page.wait_for_url("**" + path.replace("?", "[?]") if "?" not in path else lambda u, p=path: u.endswith(p))
+        expect(page.locator(".nav-sub .on")).to_have_text(name)
+        expect(page.locator("main h2").first).to_contain_text(title)
+        no_sideways_scroll(page)
+        if "folder" in path:
+            shot(page, "speech_folder")
     shot(page, "speech")
     assert not problems
 
@@ -170,8 +205,15 @@ def test_reviewer_and_visitor(kraing, browser):
 
     page = sign_in(browser, "dara", OWN, problems)
     page.wait_for_url("**/tools")
-    page.goto(WEB + "/handwriting")
+    page.locator('[data-tool="speech"]').click()
+    expect(page.locator(".features li")).to_have_count(1)                     # an annotator sees only what they may do
+    page.goto(WEB + "/tools/admin")
+    page.wait_for_url("**/tools")
+    page.locator('[data-tool="handwriting"]').click()
+    expect(page.locator(".features li")).to_have_count(2)
+    page.goto(WEB + "/handwriting?open=upload")
     expect(page.locator("#whoAmI")).to_have_text("Signed in as dara")
+    expect(page.locator("#uploadDialog")).to_be_hidden()
     for hidden in ("#btnUpload", "#btnBatch", "#btnHub", "#btnMove"):
         expect(page.locator(hidden)).to_be_hidden()
     assert page.request.post(WEB + "/handwriting/api/export").status == 403
@@ -196,9 +238,7 @@ def test_home_login_phone_and_dark(kraing, browser):
     page.on("request", lambda r: asked.append(r.url))
     page.on("pageerror", lambda e: problems.append(str(e)))
     page.goto(WEB)
-    expect(page.get_by_role("heading", level=1)).to_have_text("Make Khmer data from voices and handwriting")
-    shot(page, "home")
-    page.goto(WEB + "/login")
+    page.wait_for_url("**/login")
     expect(page.locator("#lgUser")).to_be_visible()
     shot(page, "login")
     # only the logo, two boxes and the button
@@ -215,9 +255,13 @@ def test_home_login_phone_and_dark(kraing, browser):
     assert all(u.startswith((WEB, "data:", "blob:")) for u in asked), "something is loaded from another website"
     phone = sign_in(browser, "admin", ADMIN, problems, viewport={"width": 390, "height": 844}, color_scheme="dark")
     phone.wait_for_url("**/tools")
-    expect(phone.locator('[data-tool="handwriting"] .fold-state')).to_contain_text("to review")
+    expect(phone.locator('[data-tool="handwriting"]')).to_contain_text("to review")
     no_sideways_scroll(phone)
     shot(phone, "phone")
+    phone.locator('[data-tool="handwriting"]').click()
+    expect(phone.locator(".features li")).to_have_count(7)
+    no_sideways_scroll(phone)
+    shot(phone, "phone_features")
     phone.set_viewport_size({"width": 1366, "height": 768})
     phone.evaluate("document.documentElement.dataset.theme = 'dark'")
     shot(phone, "dark")

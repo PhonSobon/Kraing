@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $("canvas"), ctx = canvas.getContext("2d");
 const HANDLE = 9;
 const COLORS = { pen: "#20308A", line: "#1D7A66", check: "#C27C00", erase: "#B3261E" };
+const MENU_LINK = { upload: "btnUpload", draft: "btnBatch", moved: "btnRemoved", export: "btnExport", push: "btnHub" };
 const STATUS_NAME = { todo: "Not started", auto: "To review", reviewed: "Reviewed", skipped: "Skipped", error: "Failed" };
 
 let items = [];          // [{id, status, n}] where n is the page number people see
@@ -1243,9 +1244,13 @@ window.addEventListener("beforeunload", (e) => { if (isDirty() || uploading) { e
     $("whoAmI").textContent = me.owner ? "" : `Signed in as ${me.name}`;
     await Promise.all([loadList(), sayHere()]);
     if (!me.owner) { $("filter").value = "auto"; renderList(); }
+    // a link of the menu: ?show=reviewed shows only those pages, ?open=upload opens that window
+    const link = new URLSearchParams(location.search), show = link.get("show"), start = MENU_LINK[link.get("open")];
+    if (STATUS_NAME[show]) { $("filter").value = show; renderList(); }
+    if (start && me.owner) $(start).click();
     let wanted = "";
     try { wanted = decodeURIComponent(location.hash.slice(1)); } catch { /* damaged link */ }
-    const first = item(wanted) || items.find((i) => i.status === "auto" && !busyPages.has(i.id)) || items.find((i) => i.status === "auto") || items.find((i) => i.status === "todo") || items[0];
+    const first = item(wanted) || items.find((i) => i.status === show && !busyPages.has(i.id)) || items.find((i) => i.status === "auto" && !busyPages.has(i.id)) || items.find((i) => i.status === "auto") || items.find((i) => i.status === "todo") || items[0];
     if (!first) return toast("No photos yet. Click Upload to add images, PDF or ZIP files.", { bad: true, ms: 10000 });
     await open(first.id);
     document.fonts?.ready.then(() => { autosizeAll(); draw(); });

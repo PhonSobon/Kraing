@@ -50,7 +50,7 @@ export function MembersDialog({ title, text, groups, current, claim, onSave, onC
                   <input type="checkbox" checked={value[g.key].includes(u.username)} onChange={() => toggle(g.key, u.username)} /> {u.name}
                   <span className="muted">{u.username} · {ROLE_LABEL[u.role] || u.role}</span>
                 </label>
-              )) : <div className="muted">No user with this role yet{can("users.manage") ? " — add one in Users & Roles" : ""}.</div>}
+              )) : <div className="muted">No user with this role yet{can("users.manage") ? " — add one in Users and roles" : ""}.</div>}
             </fieldset>
           );
         })}

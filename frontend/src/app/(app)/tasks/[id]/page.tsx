@@ -30,7 +30,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
   const { notify } = useNotify();
   const router = useRouter();
   const [task, setTask] = useState<Task | null>(null);
-  useCrumbs(task ? [["Speech"], ["My Tasks", "/tasks"], [task.name]] : [["Speech"], ["My Tasks", "/tasks"], ["…"]]);
+  useCrumbs(task ? [["Speech", "/tools/speech"], ["Tasks", "/tasks"], [task.name]] : [["Speech", "/tools/speech"], ["Tasks", "/tasks"], ["…"]]);
 
   const reload = useCallback(() => getJson<Task>(`/api/tasks/${id}`).then(setTask), [id]);
   useEffect(() => {
@@ -176,7 +176,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
     catch (e: any) { return notify("Cannot push: " + e.message, "error"); }
     finally { setSharing(false); }
     store.emit();
-    notify(pushed ? "Taken back: annotators can no longer pull this task." : "Pushed: annotators can now pull this task in My Tasks.", "success");
+    notify(pushed ? "Taken back: annotators can no longer pull this task." : "Pushed: annotators can now pull this task in Tasks.", "success");
   };
 
   const saveMembers = async (m: Record<string, string[]>, open: string[]) => {
@@ -264,8 +264,8 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
           </>}
           {acc.manage && <button className={pushed ? "sec" : ""} disabled={sharing || (pushed && pullers.length > 0)}
             title={pushed && pullers.length ? "Someone already pulled this task — it cannot be taken back"
-                   : pushed ? "Annotators can pull this task in My Tasks - take it back so only assigned people work on it"
-                   : "Let annotators pull this task themselves from My Tasks"} onClick={share}>
+                   : pushed ? "Annotators can pull this task in Tasks - take it back so only assigned people work on it"
+                   : "Let annotators pull this task themselves from Tasks"} onClick={share}>
             <Icon name={sharing ? "loader" : pushed ? "x" : "upload"} className={sharing ? "spin" : ""} /> {pushed ? "Take back from annotators" : "Push to annotators"}</button>}
           {acc.manage && <button className="sec" title="Choose who annotates and reviews this task" onClick={() => setMembers(true)}><Icon name="users" /> Members</button>}
           {can("data.export") && <button className="sec" title="Download every package of this task as one ZIP" onClick={exportZip}><Icon name="download" /> Export task ZIP</button>}
@@ -340,7 +340,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
         text="Annotators and reviewers see only the tasks they are members of. Managers see every task."
         groups={[{ key: "annotator", label: "Annotators", roles: ["annotator", "manager", "admin"] },
                  { key: "inspector", label: "Reviewers", roles: ["inspector", "manager", "admin"] }]}
-        claim={{ legend: "Open for pulling", text: "Users of the roles ticked see this task under “Available to pull” in My Tasks and can pull it themselves. Untick all to assign people only.",
+        claim={{ legend: "Open for pulling", text: "Users of the roles ticked see this task under “Available to pull” in Tasks and can pull it themselves. Untick all to assign people only.",
                  options: Object.entries(ROLE_GROUP).map(([key, label]) => ({ key, label })), current: task.open_roles || [] }}
         onSave={saveMembers} onClose={() => setMembers(false)} />}
 

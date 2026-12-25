@@ -25,7 +25,7 @@ const secs = (s: number) => s >= 60 ? `${Math.floor(s / 60)}m ${Math.round(s % 6
 const at = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 export default function DuplicatesPage() {
-  useCrumbs([["Speech data"], ["Duplicates"]]);
+  useCrumbs([["Speech", "/tools/speech"], ["Duplicates"]]);
   const { can } = useSession();
   const { notify } = useNotify();
   const router = useRouter();

@@ -1,53 +1,37 @@
-/* The unfolded book (components/Book.tsx): the tools page and the home page. The folds touch each other, and their top
-   and bottom edges rise and fall from fold to fold as a zigzag sheet does. */
-.tools { max-width:1240px; }
-.tools h1 { margin:4px 0 20px; font-size:var(--fs-2xl); font-weight:600; }
-.book { --rise:22px; list-style:none; margin:0; padding:0; display:flex; filter:drop-shadow(0 14px 18px rgba(16,40,32,.22)); }
-.fold { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:flex-start; padding:calc(var(--rise) + 34px) 40px calc(var(--rise) + 30px);
-        text-align:left; animation:unfold .7s cubic-bezier(.2,.75,.25,1) both; }
-.fold:nth-child(odd) { clip-path:polygon(0 0, 100% var(--rise), 100% calc(100% - var(--rise)), 0 100%); transform-origin:100% 50%; }
-.fold:nth-child(even) { clip-path:polygon(0 var(--rise), 100% 0, 100% 100%, 0 calc(100% - var(--rise))); transform-origin:0 50%; }
-@keyframes unfold { from { transform:scaleX(.3); } }
-.fold.black { background:linear-gradient(90deg, transparent 72%, rgba(0,0,0,.28)), var(--mat); color:#e6efeb; }
-.fold.white { background:linear-gradient(90deg, rgba(16,40,32,.13), transparent 24%), var(--sheet); color:#1f2a27; }
-.fold h3 { margin:26px 0 6px; color:inherit; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 14px; }
-.fold h3 .moul { font-size:30px; }
-.fold h3 .en { font-size:var(--fs-xl); font-weight:600; }
-.fold.black .moul { color:var(--orpiment); }
-.fold.white .moul { color:var(--ink); }
-.fold p { margin:0; max-width:46ch; font-size:15px; line-height:1.65; }
-.fold .fold-state { margin-top:16px; font-weight:600; }
-.fold.white .bad { color:#b3261e; }
-.fold.black .bad { color:#ffc9c2; }
-.fold-open { margin-top:18px; display:inline-flex; align-items:center; min-height:44px; padding:0 20px; border-radius:var(--r-sm); font-weight:600; text-decoration:none; }
-.fold.black .fold-open { background:var(--orpiment); color:#1f2a27; }
-.fold.black .fold-open:hover { background:#ffdc70; }
-.fold.white .fold-open { background:var(--mat); color:#fff; }
-.fold.white .fold-open:hover { background:#1d5a4a; }
-.fold.black .fold-open:focus-visible { outline-color:#fff; }
+/* Tools page, the page of one tool (app/(app)/tools) and the menu (components/SideMenu.tsx) */
+.tools { max-width:860px; margin:0 auto; }
+.tools h1 { margin:12px 0 20px; font-size:var(--fs-2xl); font-weight:600; }
+.tools h1 span { margin-left:8px; font-weight:400; color:var(--muted); }
+.tool-tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:20px; }
+.tool-tile { display:flex; flex-direction:column; align-items:center; gap:4px; padding:40px 20px 32px; border-radius:12px; background:var(--card);
+             border:1px solid var(--border); color:var(--text); text-align:center; text-decoration:none; }
+.tool-tile:hover { border-color:var(--primary); background:var(--primary-soft); }
+.tool-tile b { font-size:22px; font-weight:600; }
+.tool-tile > span:not(.tool-icon) { font-size:16px; color:var(--text-2); }
+.tool-tile small { margin-top:10px; font-size:var(--fs-md); color:var(--muted); }
+.tool-icon { display:grid; place-items:center; width:72px; height:72px; margin-bottom:12px; border-radius:50%; background:var(--mat); color:var(--orpiment); }
+.tool-icon .i { width:32px; height:32px; }
 
-.sample { width:100%; max-width:420px; height:auto; }
-.black .sample { fill:var(--orpiment); }
-.sample path { fill:none; stroke-width:1.500; }
-.black .sample path { stroke:#8fb5a8; }
-.black .sample text { font:400 17px "Kantumruy Pro",sans-serif; fill:#e6efeb; }
-.white .sample .rule { stroke:#c9d6e6; }
-.white .sample .hand { font:400 25px Fasthand,"Kantumruy Pro",cursive; fill:var(--ink); }
-.white .sample .box { stroke:#1d7a66; stroke-width:2; }
-.white .sample .tab { fill:#1d7a66; stroke:none; }
-.white .sample .no { font:600 12px "Kantumruy Pro",sans-serif; fill:#fff; }
+.features { list-style:none; margin:0; padding:0; border:1px solid var(--border); border-radius:12px; background:var(--card); overflow:hidden; }
+.features li + li { border-top:1px solid var(--border); }
+.tools .features li > a { display:flex; align-items:center; gap:16px; min-height:68px; padding:12px 20px; color:var(--text); text-decoration:none; }
+.features a:hover { background:var(--primary-soft); }
+.features a:focus-visible { outline-offset:-3px; }
+.features .feature-text { flex:1; min-width:0; }
+.features b { display:block; font-size:16px; font-weight:600; }
+.features small { font-size:var(--fs-md); color:var(--muted); }
+.features .i { width:22px; height:22px; flex:none; color:var(--primary); }
+.features .i:last-child { width:18px; height:18px; color:var(--muted); }
+.features .feature-count { padding:2px 10px; border-radius:99px; background:var(--primary-soft); color:var(--primary-text); font-weight:600; font-variant-numeric:tabular-nums; }
 
-/* phones: the sheet hangs down, as a book held upright */
-@media (max-width:900px) {
-  .book { flex-direction:column; }
-  .fold, .fold:nth-child(n) { clip-path:none; padding:28px 22px; transform-origin:50% 0; animation:none; }
-  .fold.black { background:linear-gradient(180deg, transparent 82%, rgba(0,0,0,.25)), var(--mat); }
-  .fold.white { background:linear-gradient(180deg, rgba(16,40,32,.12), transparent 16%), var(--sheet); }
-}
-@media (prefers-reduced-motion:reduce) { .fold { animation:none; } }
-
-/* brand on the home page */
-.lp-brand svg { color:var(--primary); }
-.lp-brand .moul { font-size:16px; line-height:1.5; }
-.lp-hero .book { width:100%; max-width:1100px; margin:44px auto 0; }
-.lp-hero-in { max-width:1140px; }
+.side-menu { padding:4px 0 16px; }
+.sidebar .side-menu > a.nav-item, .sidebar .nav-tool > a.nav-item { min-height:44px; font-size:15px; }
+.nav-tool .caret { margin-left:auto; display:inline-flex; }
+.nav-tool .caret .i { width:14px; height:14px; transition:transform .15s; }
+.nav-tool.open .caret .i { transform:rotate(90deg); }
+.nav-tool.open { padding-bottom:8px; }
+.nav-tool.open > .nav-item { color:#fff; font-weight:600; }
+.nav-sub { margin-left:32px; border-left:1px solid var(--mat-line); }
+.sidebar .nav-sub a.nav-item { margin:1px 12px 1px 6px; padding:8px 10px; font-size:14px; }
+.nav-sub .nav-item.on::before { left:-7px; }
+@media (prefers-reduced-motion:reduce) { .nav-tool .caret .i { transition:none; } }
