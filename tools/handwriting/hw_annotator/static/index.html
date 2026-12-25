@@ -89,20 +89,22 @@
 </main>
 
 <dialog id="uploadDialog" aria-labelledby="uploadTitle">
-  <h2 id="uploadTitle">Upload pages</h2>
   <form id="uploadForm">
-    <label class="field">Images, PDF or ZIP files
-      <input class="drop" id="uploadFiles" type="file" multiple required accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.pdf,.zip"></label>
-    <p class="hint">Choose files, or drop them on the box. Each page of a PDF becomes one image. ZIP files are unpacked, also the PDFs inside them. Photos you already have are not added twice.</p>
-    <p id="uploadStatus" role="status" hidden></p>
-    <div class="checked" id="uploadResult" role="status" hidden>
-      <p><b id="uploadText"></b></p>
-      <ul id="uploadProblems"></ul>
+    <div class="up-head">
+      <h2 id="uploadTitle">Upload pages</h2>
+      <button type="button" class="up-x" data-close aria-label="Close" title="Close">✕</button>
     </div>
-    <div class="dialog-actions">
-      <button type="button" class="ghost" data-close>Close</button>
-      <button type="button" class="btn" id="uploadDraft" hidden>Run draft pages</button>
-      <button class="btn primary" id="uploadGo">Upload</button>
+    <label class="up-drop" id="uploadDrop">
+      <input class="sr-only" id="uploadFiles" type="file" multiple autofocus accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.pdf,.zip">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 32V10m-9 9 9-9 9 9M8 30v8h32v-8"/></svg>
+      <span class="up-words"><b>Drop files here</b> <span>Photos, PDF or ZIP</span></span>
+      <span class="btn primary">Choose files</span>
+    </label>
+    <ul class="up-list" id="uploadList" hidden></ul>
+    <div class="up-foot" id="uploadFoot" hidden>
+      <p id="uploadText" role="status"></p>
+      <button type="button" class="btn primary" id="uploadDraft" hidden>Run draft pages</button>
+      <button class="btn primary" id="uploadGo" disabled>Upload</button>
     </div>
   </form>
 </dialog>

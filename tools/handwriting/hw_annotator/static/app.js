@@ -390,67 +390,181 @@ for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.c
 $("btnKeys").onclick = () => ask($("keysDialog"));
 
 // ---------- upload ----------
-let uploading = false;
-$("btnUpload").onclick = () => ask($("uploadDialog"));
-$("uploadFiles").onchange = () => { $("uploadResult").hidden = $("uploadDraft").hidden = true; };
+// One row per chosen file: { file, state: "wait" | "send" | "read" | "done" | "bad", part: 0..1, text, notes }
+let uploading = false, picked = [];
+const UPLOAD_LIMIT = 1e9;
+const kindOf = (name) => (/\.(jpe?g|png|webp|bmp|tiff?|pdf|zip)$/i.exec(name)?.[1] || "").toLowerCase();
+const sizeText = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`);
+
+function refusal(f) {
+  if (!f.size || !/\.[^.]+$/.test(f.name)) return "This is a folder or an empty file. Put a folder in a ZIP file first";
+  if (/^(heic|heif)$/i.test(f.name.split(".").pop())) return "iPhone HEIC photo. Save it as JPG first";
+  if (!kindOf(f.name)) return "Only photos (JPG, PNG, WEBP, BMP, TIFF), PDF and ZIP can be added";
+  if (f.size > UPLOAD_LIMIT) return "Larger than 1 GB. Split it into smaller files";
+  return "";
+}
+function dropRows(rows) {
+  for (const u of rows) { if (u.url) URL.revokeObjectURL(u.url); u.row?.remove(); }
+  picked = picked.filter((u) => !rows.includes(u));
+}
+function pickFiles(files) {
+  if (uploading) return;
+  dropRows(picked.filter((u) => u.state === "done" || u.state === "bad"));
+  for (const file of files) {
+    if (picked.some((u) => u.file.name === file.name && u.file.size === file.size && u.file.lastModified === file.lastModified)) continue;
+    const why = refusal(file);
+    const u = { file, state: why ? "bad" : "wait", part: 0, text: why || sizeText(file.size), notes: [] };
+    picked.push(u);
+    makeRow(u);
+  }
+  renderUpload();
+}
+function makeRow(u) {
+  const el = (tag, cls, text = "") => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+  const kind = kindOf(u.file.name);
+  u.row = el("li", "up-row");
+  const pic = el("span", "up-pic", (kind || "?").toUpperCase());
+  if (u.state !== "bad" && !["pdf", "zip", "tif", "tiff"].includes(kind)) {
+    const img = new Image();
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.onerror = () => img.remove();
+    img.src = u.url = URL.createObjectURL(u.file);
+    pic.append(img);
+  }
+  const main = el("div", "up-main");
+  u.says = el("small", "up-says");
+  u.bar = el("progress", "up-bar");
+  u.bar.max = 1;
+  u.bar.setAttribute("aria-label", `Progress of ${u.file.name}`);
+  u.list = el("ul", "up-notes");
+  main.append(el("b", "up-name", u.file.name), u.says, u.bar, u.list);
+  u.del = el("button", "up-x", "✕");
+  u.del.type = "button";
+  u.del.title = "Remove from the list";
+  u.del.setAttribute("aria-label", `Remove ${u.file.name} from the list`);
+  u.del.onclick = () => { dropRows([u]); renderUpload(); $("uploadFiles").focus(); };
+  u.row.append(pic, main, u.del);
+  $("uploadList").append(u.row);
+}
+function renderRow(u) {
+  u.row.dataset.state = u.state;
+  u.says.textContent = u.text;
+  u.bar.hidden = u.state !== "send" && u.state !== "read";
+  if (u.state === "send") u.bar.value = u.part; else u.bar.removeAttribute("value");  // no value: working, length unknown
+  u.del.hidden = uploading || u.sent;
+  u.list.hidden = !u.notes.length;
+  if (u.list.childElementCount !== u.notes.length)
+    u.list.replaceChildren(...u.notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
+}
+function renderUpload(summary = "") {
+  picked.forEach(renderRow);
+  const wait = picked.filter((u) => u.state === "wait");
+  const size = wait.reduce((n, u) => n + u.file.size, 0);
+  $("uploadList").hidden = $("uploadFoot").hidden = !picked.length;
+  $("uploadDrop").classList.toggle("small", picked.length > 0);
+  $("uploadDrop").hidden = uploading;
+  $("uploadGo").disabled = !wait.length || uploading;
+  $("uploadGo").hidden = !!summary;
+  $("uploadGo").textContent = uploading ? "Uploading…" : wait.length ? `Upload ${plural(wait.length, "file")}` : "Upload";
+  $("uploadDraft").hidden = !summary || !picked.some((u) => u.added);
+  $("uploadText").textContent = summary || (uploading ? "You can close this window. The upload goes on." : wait.length ? `${sizeText(size)} in all` : "");
+}
+/** Like api(), but tells how much of the file was sent. */
+function sendFile(u) {
+  return new Promise((ok, fail) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "api/upload?name=" + encodeURIComponent(u.file.name));
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.responseType = "json";
+    x.upload.onprogress = (e) => { if (u.state === "send" && e.lengthComputable) { u.part = e.loaded / e.total; renderRow(u); } };
+    x.upload.onload = () => { if (u.state === "send") { u.state = "read"; u.text = "Adding pages…"; renderRow(u); } };
+    x.onerror = () => fail(new Error("The app is not answering. Check that it is still running, then try again"));
+    x.onload = () => {
+      if (x.status === 401) location.href = "/login";
+      const d = x.response;
+      if (x.status === 200 && d) return ok(d);
+      fail(new Error(typeof d?.detail === "string" ? d.detail : `The app answered with error ${x.status}`));
+    };
+    x.send(u.file);
+  });
+}
+$("btnUpload").onclick = () => { if (!uploading && !picked.length) renderUpload(); ask($("uploadDialog")); };
+$("uploadFiles").onchange = () => { pickFiles([...$("uploadFiles").files]); $("uploadFiles").value = ""; };
+$("uploadDialog").addEventListener("close", () => { if (!uploading) { dropRows(picked); renderUpload(); } });
 $("uploadDraft").onclick = () => { $("uploadDialog").close(); $("btnBatch").click(); };
 $("uploadForm").onsubmit = async (e) => {
   e.preventDefault();
-  if (uploading) return;
-  const files = [...$("uploadFiles").files], added = [], problems = [];
-  let same = 0, k = 0, asking = false;
-  const tell = (pages) => {
-    $("uploadStatus").textContent = `File ${k} of ${files.length}: ${files[k - 1].name}` + (pages ? `, ${plural(pages, "page")} added so far…` : "…");
-  };
+  const todo = picked.filter((u) => u.state === "wait");
+  if (uploading || !todo.length) return;
   uploading = true;
-  $("uploadGo").disabled = $("uploadFiles").disabled = true;
-  $("uploadResult").hidden = $("uploadDraft").hidden = true;
-  $("uploadStatus").hidden = false;
-  const timer = setInterval(async () => {
-    if (asking) return;
+  renderUpload();
+  let added = [], same = 0, bad = picked.filter((u) => u.state === "bad").length, now = null, asking = false;
+  const timer = setInterval(async () => {  // a PDF or ZIP gives many pages: count them while they are made
+    const u = now;
+    if (asking || u?.state !== "read") return;
     asking = true;
-    const mine = k;
     const s = await api("GET", "api/upload").catch(() => null);
     asking = false;
-    if (s && uploading && mine === k) tell(s.pages);
+    if (s?.pages && u.state === "read") { u.text = `Adding pages… ${fmt(s.pages)}`; renderRow(u); }
   }, 1000);
-  for (const f of files) {  // one after another: a big file must not fill the memory
-    k++;
-    tell(0);
+  for (const u of todo) {  // one after another: a big file must not fill the memory
+    now = u;
+    u.sent = true;
+    u.state = "send";
+    u.text = `Sending ${sizeText(u.file.size)}`;
+    renderRow(u);
+    if ($("uploadDialog").open) u.row.scrollIntoView({ block: "nearest" });
+    const short = (t) => {
+      if (t.startsWith(u.file.name + ": ")) t = t.slice(u.file.name.length + 2);
+      return t[0].toUpperCase() + t.slice(1);
+    };
     try {
-      if (!f.size) throw new Error(`${f.name}: the file is empty, or it is a folder. Put a folder in a ZIP file first`);
-      if (f.size > 1e9) throw new Error(`${f.name}: the file is larger than 1 GB. Split it into smaller files`);
-      const r = await api("POST", "api/upload?name=" + encodeURIComponent(f.name), f);
+      const r = await sendFile(u);
+      u.added = r.added.length;
       added.push(...r.added);
       same += r.duplicates;
-      problems.push(...r.problems);
-    } catch (err) { problems.push(err.message.startsWith(f.name) ? err.message : `${f.name}: ${err.message}`); }
+      u.notes = r.problems.map(short);
+      u.text = [r.added.length && `${plural(r.added.length, "page")} added`,
+                r.duplicates && (r.added.length ? `${fmt(r.duplicates)} already there` : "You already have this")].filter(Boolean).join(", ");
+      u.state = u.added || r.duplicates ? "done" : "bad";
+      if (!u.text) u.text = u.notes.length === 1 ? u.notes.pop() : "Nothing was added";
+    } catch (err) { u.state = "bad"; u.text = short(err.message); }
+    if (u.state === "bad" || u.notes.length) bad++;
+    renderRow(u);
   }
   clearInterval(timer);
   uploading = false;
-  $("uploadGo").disabled = $("uploadFiles").disabled = false;
-  $("uploadStatus").hidden = true;
-  $("uploadFiles").value = "";
   const text = (added.length ? `${plural(added.length, "page")} added.` : "No new pages were added.") +
-    (same ? ` ${plural(same, "page")} left out, because you already have the same image.` : "");
-  $("uploadText").textContent = text;
-  $("uploadProblems").replaceChildren(...problems.map((p) => {
-    const li = document.createElement("li");
-    li.textContent = p;
-    return li;
-  }));
-  $("uploadResult").hidden = false;
-  $("uploadDraft").hidden = !added.length;
-  if (!$("uploadDialog").open) toast(text + (problems.length ? " Some files had problems: click Upload to see them." : ""), { bad: problems.length > 0, ms: 6000 });
+    (same ? ` ${plural(same, "page")} left out, because you already have the same image.` : "") +
+    (bad ? ` ${plural(bad, "file")} had a problem.` : "");
+  renderUpload(text);
+  if (!$("uploadDialog").open) toast(text + (bad ? " Click Upload to see it." : ""), { bad: bad > 0, ms: 6000 });
   try {
     await loadList();
     if (current) $("pageName").textContent = `Page ${item(current)?.n ?? ""}`;
     else if (added.length) await open(added[0]);
   } catch (err) { complain(err); }
 };
-// a file dropped beside the box would replace the app in this tab
-for (const type of ["dragover", "drop"])
-  window.addEventListener(type, (e) => { if (e.target !== $("uploadFiles")) e.preventDefault(); });
+// files can be dropped anywhere in the app: the upload window opens with them
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+const mayDrop = () => me.owner && !uploading && ($("uploadDialog").open || !document.querySelector("dialog[open]"));
+window.addEventListener("dragover", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = mayDrop() ? "copy" : "none";
+  $("uploadDrop").classList.toggle("over", mayDrop());
+});
+window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("uploadDrop").classList.remove("over"); });
+window.addEventListener("drop", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();  // or the file would replace the app in this tab
+  $("uploadDrop").classList.remove("over");
+  if (!mayDrop()) return;
+  pickFiles([...e.dataTransfer.files]);
+  if (!$("uploadDialog").open) ask($("uploadDialog"));
+});
 
 $("btnBatch").onclick = () => {
   const n = items.filter((it) => ["todo", "error"].includes(it.status)).length;

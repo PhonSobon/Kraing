@@ -58,7 +58,7 @@ In the web app, **Run draft page** drafts the page you have open, and **Run draf
 
 ### Upload images, PDF and ZIP files
 
-Click **Upload** in the web app and choose one or more files. They are added to the folder `uploads` inside your images folder, as pages that are not started. Then click **Run draft pages**.
+Click **Upload** in the web app and choose files, or drop them anywhere on the page. You see each file with its own progress and result. They are added to the folder `uploads` inside your images folder, as pages that are not started. Then click **Run draft pages**.
 
 | File | What happens |
 |---|---|
@@ -66,7 +66,7 @@ Click **Upload** in the web app and choose one or more files. They are added to 
 | PDF | each page becomes one JPG image (300 dpi, at most 3500 px on the long side) |
 | ZIP | unpacked; the images, PDFs and ZIPs inside are added, other files are left out |
 
-An image that is exactly the same as one you have, also in `math_science` or `not_handwriting`, is not added again. Files that are damaged or need a password are listed, and the rest is still added. One file can be up to 2 GB. iPhone HEIC photos must be saved as JPG first. Only the owner can upload, not reviewers.
+An image that is exactly the same as one you have, also in `math_science` or `not_handwriting`, is not added again. Files that are damaged or need a password are listed, and the rest is still added. One file can be up to 1 GB. iPhone HEIC photos must be saved as JPG first. Only the owner can upload, not reviewers.
 
 ### Pages that do not belong in the dataset
 

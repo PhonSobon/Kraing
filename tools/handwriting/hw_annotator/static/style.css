@@ -169,8 +169,46 @@ dialog fieldset { border: 0; margin: 0 0 10px; padding: 0; }
 dialog legend { font-weight: 600; padding: 0; }
 .field { display: block; font-weight: 600; margin-bottom: 12px; }
 .field input { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
-input.drop { padding: 26px 14px; border: 2px dashed var(--mat); background: var(--ledge); cursor: pointer; }
-#uploadProblems { max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
+
+/* upload window */
+#uploadDialog { width: min(620px, 94vw); max-height: 90vh; padding: 0; overflow: hidden; }
+#uploadForm { display: flex; flex-direction: column; max-height: 90vh; }
+.up-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 14px 12px 24px; }
+.up-head h2 { margin: 0; }
+.up-x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--quiet); font-size: 14px; }
+.up-x:hover { background: var(--ledge); color: var(--text); }
+.up-drop { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 0 24px; padding: 40px 20px; border: 2px dashed #8FB5A8; border-radius: 10px; background: #F4F8F6; text-align: center; cursor: pointer; }
+.up-drop:hover, .up-drop.over { border-color: var(--mat); background: #E4F0EB; }
+.up-drop.over { border-style: solid; }
+.up-drop:focus-within:has(:focus-visible) { outline: 2px solid var(--pen); outline-offset: -2px; }
+.up-drop svg { width: 52px; height: 52px; fill: none; stroke: var(--mat); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.up-words b { display: block; font-size: 18px; font-weight: 600; }
+.up-words span { color: var(--quiet); }
+.up-drop .btn { padding: 9px 20px; font-size: var(--body); }
+.up-drop:hover .btn { background: var(--mat-dark); }
+.up-drop.small .btn { background: var(--sheet); border-color: var(--rule); color: inherit; }
+.up-drop:not(.small) { margin-bottom: 24px; }
+.up-drop.small { flex-direction: row; padding: 12px 16px; text-align: left; }
+.up-drop.small svg { width: 30px; height: 30px; }
+.up-drop.small .up-words { flex: 1; }
+.up-drop.small .up-words b { font-size: var(--body); }
+.up-drop.small .up-words span { font-size: var(--small); }
+.up-list { flex: 1; min-height: 76px; list-style: none; margin: 12px 0 0; padding: 0 14px 0 24px; overflow: auto; }
+.up-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; }
+.up-row + .up-row { border-top: 1px solid var(--ledge); }
+.up-pic { border: 1px solid var(--rule); position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 56px; border-radius: 4px; overflow: hidden; background: var(--ledge); color: var(--mat); font-size: 12px; font-weight: 600; }
+.up-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.up-main { flex: 1; min-width: 0; }
+.up-name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up-says { display: block; font-size: var(--small); color: var(--quiet); font-variant-numeric: tabular-nums; }
+.up-row[data-state=done] .up-says { color: #1D6B5B; font-weight: 600; }
+.up-row[data-state=bad] .up-says { color: var(--wrong); }
+.up-row[data-state=bad] .up-pic { background: #FBE9E7; color: var(--wrong); }
+.up-bar { display: block; width: 100%; height: 6px; margin-top: 6px; accent-color: var(--mat); }
+.up-notes { margin: 4px 0 0; padding-left: 18px; font-size: var(--small); color: var(--wrong); overflow-wrap: anywhere; }
+.up-foot { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 14px 24px; border-top: 1px solid var(--ledge); }
+.up-foot p { flex: 1; margin: 0; font-size: var(--small); }
+.up-foot .btn { flex: none; min-width: 120px; padding: 10px 20px; font-size: var(--body); }
 .choice { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; }
 .choice input { margin-top: 5px; accent-color: var(--mat); flex: none; }
 .warn { background: #FFF6D1; padding: 8px 10px; border-radius: 5px; margin-bottom: 12px; }
@@ -220,5 +258,6 @@ dialog a { color: var(--pen); overflow-wrap: anywhere; }
   .sheet-foot { position: sticky; bottom: 0; background: var(--sheet); padding: 7px 8px; }
   .unsaved, #btnKeys { display: none; }
   .btn, .ghost { padding-block: 9px; }
+  .up-drop:not(.small) { padding-block: 28px; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }

@@ -203,10 +203,24 @@ def test_upload_in_the_browser(live):
             {"name": "z.zip", "mimeType": "application/zip", "buffer": zipped({"q.jpg": picture("green")})},
             {"name": "same.jpg", "mimeType": "image/jpeg", "buffer": (live.images / "1.jpg").read_bytes()},
             {"name": "<img src=x>.jpg", "mimeType": "image/jpeg", "buffer": b"bad"}])
+        pw.expect(page.locator(".up-row")).to_have_count(5)
+        pw.expect(page.locator("#uploadGo")).to_have_text("Upload 5 files")
+        # wrong files are refused at once, twice the same file is one row, and a row can be removed
+        page.locator("#uploadFiles").set_input_files([{"name": "notes.docx", "mimeType": "x/y", "buffer": b"x"},
+                                                      {"name": "extra.jpg", "mimeType": "image/jpeg", "buffer": picture("pink")}])
+        pw.expect(page.locator(".up-row[data-state=bad]")).to_contain_text("Only photos")
+        page.get_by_role("button", name="Remove notes.docx from the list").click()
+        page.get_by_role("button", name="Remove extra.jpg from the list").click()
+        pw.expect(page.locator(".up-row")).to_have_count(5)
+        pw.expect(page.locator(".up-pic img")).to_have_count(2)      # new.jpg and same.jpg; the damaged one shows no picture
+        page.screenshot(path=str(live.tmp / "chosen.png"))
         page.locator("#uploadGo").click()
-        text = page.locator("#uploadResult")
+        text = page.locator("#uploadDialog")
         pw.expect(text).to_contain_text("4 pages added. 1 page left out", timeout=20000)
-        pw.expect(text).to_contain_text("<img src=x>.jpg: the image is damaged")
+        pw.expect(text).to_contain_text("The image is damaged")
+        pw.expect(page.locator(".up-row[data-state=bad] .up-name")).to_have_text("<img src=x>.jpg")
+        pw.expect(page.locator(".up-row", has_text="book.pdf")).to_contain_text("2 pages added")
+        pw.expect(page.locator(".up-row", has_text="same.jpg")).to_contain_text("You already have this")
         pw.expect(page.locator("#list li")).to_have_count(10)
         page.screenshot(path=str(live.tmp / "upload.png"))
         page.locator("#uploadDraft").click()
@@ -214,6 +228,16 @@ def test_upload_in_the_browser(live):
         page.keyboard.press("Escape")
         page.set_viewport_size({"width": 1024, "height": 700})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        # a file dropped on the page opens the window with it, and a closed window forgets the old list
+        page.evaluate("""() => { const d = new DataTransfer(); d.items.add(new File(["x"], "drop.pdf"));
+            document.querySelector("#lines").dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); }""")
+        pw.expect(page.locator("#uploadDialog")).to_be_visible()
+        pw.expect(page.locator(".up-row")).to_have_count(1)
+        pw.expect(page.locator(".up-row")).to_contain_text("drop.pdf")
+        for width, height in ((390, 700), (1366, 500)):
+            page.set_viewport_size({"width": width, "height": height})
+            box, go = page.locator("#uploadDialog").bounding_box(), page.locator("#uploadGo").bounding_box()
+            assert box["x"] >= 0 and box["x"] + box["width"] <= width and go["y"] + go["height"] <= height
         b.close()
     assert not problems
 

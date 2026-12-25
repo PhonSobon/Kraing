@@ -134,6 +134,7 @@ def test_admin_uses_both_tools(kraing, browser):
         if window != "#uploadDialog":
             page.go_back()
             page.wait_for_url("**/tools/handwriting")
+    shot(page, "upload_empty")
     page.locator("#uploadDialog [data-close]").first.click()
     expect(page.locator("#list li")).to_have_count(2)
     for _ in range(200):
@@ -145,8 +146,10 @@ def test_admin_uses_both_tools(kraing, browser):
     page.locator("#btnUpload").click()
     big = photo("lightyellow", (800, 600)) + b"\0" * 12_000_000
     page.locator("#uploadFiles").set_input_files({"name": "new.jpg", "mimeType": "image/jpeg", "buffer": big})
+    shot(page, "upload_chosen")
     page.locator("#uploadGo").click()
     expect(page.locator("#uploadText")).to_contain_text("1 page added")
+    shot(page, "upload_done")
     assert (kraing / "images/uploads/new.jpg").stat().st_size == len(big)
     page.locator("#uploadDialog [data-close]").click()
     # draw a line, write its text, save, reload
