@@ -14,8 +14,8 @@ Open an issue on GitHub with:
 ## Setting up for development
 
 ```bash
-git clone https://github.com/PhonSobon/ASR-Tool-Annoation.git
-cd ASR-Tool-Annoation
+git clone https://github.com/PhonSobon/Kraing.git
+cd Kraing
 cd backend
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS / Linux: source .venv/bin/activate

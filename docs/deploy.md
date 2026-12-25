@@ -33,7 +33,7 @@ To stop sharing: `.venv\Scripts\python kraing.py unshare`, then start Kraing aga
 ## 2. On a server (Docker)
 
 ```bash
-git clone https://github.com/PhonSobon/ASR-Tool-Annoation.git kraing && cd kraing
+git clone https://github.com/PhonSobon/Kraing.git && cd Kraing
 cp .env.example .env && chmod 600 .env
 nano .env
 docker compose up -d --build

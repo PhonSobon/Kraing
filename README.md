@@ -87,8 +87,8 @@ It covers two jobs:
 `DATABASE_URL`), `ADMIN_PASSWORD` and a `SECRET_KEY`:
 
 ```bash
-git clone https://github.com/PhonSobon/ASR-Tool-Annoation.git
-cd ASR-Tool-Annoation
+git clone https://github.com/PhonSobon/Kraing.git
+cd Kraing
 cp .env.example .env            # Windows PowerShell: Copy-Item .env.example .env
 ```
 
