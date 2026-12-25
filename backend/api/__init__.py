@@ -13,16 +13,25 @@ Face datasets are cleaned the same way. Every feature is a package with its logi
 import os
 import secrets
 
-from flask import Flask
+from flask import Flask, has_request_context, request
+from flask.sessions import SecureCookieSessionInterface
 
 from .config import Config
 from .errors import register_error_handlers
+
+
+class Sessions(SecureCookieSessionInterface):
+    """The sign-in cookie is marked Secure when the page was opened over https, so http://localhost keeps working."""
+    def get_cookie_secure(self, app):
+        https = has_request_context() and request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https"
+        return https or super().get_cookie_secure(app)
 
 
 def create_app(config=None):
     """Application factory: `config` (a dict) overrides values from Config, e.g. in tests."""
     app = Flask(__name__, static_folder=None)   # API only: the web UI is the Next.js app in frontend/
     app.config.from_object(Config)
+    app.session_interface = Sessions()
     if config:
         app.config.update(config)
     for key in ("AUDIO_DIR", "DATASETS_DIR"):

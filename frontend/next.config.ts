@@ -10,6 +10,16 @@ const HANDWRITING_URL = process.env.HANDWRITING_URL || "http://127.0.0.1:5200";
 const nextConfig: NextConfig = {
   // the Docker image sets NEXT_OUTPUT=standalone (a small self-contained server); `npm start` uses the normal build
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  poweredByHeader: false,
+  distDir: process.env.NEXT_DIST || ".next",   // the tests can build next to a running Kraing
+  async headers() {
+    return [{ source: "/:path*", headers: [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },                         // no other website may show Kraing inside itself
+      { key: "Referrer-Policy", value: "same-origin" },
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },                // a tool for a team: not for search engines
+    ] }];
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${API_URL}/api/:path*` },

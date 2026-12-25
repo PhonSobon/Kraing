@@ -2,21 +2,30 @@
 
     python kraing.py            start, and open the browser
     python kraing.py --no-open
+    python kraing.py share kraing.example.com     put it on the internet at your Cloudflare address
+    python kraing.py unshare                      only this computer again
+    python kraing.py backup                       save all the work in one ZIP file
 
 The first start makes a .env file with an administrator password, and builds the web app. Settings: .env.example.
 """
 import argparse
+import datetime
 import hashlib
+import json
 import os
+import re
 import secrets
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
 import webbrowser
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -30,6 +39,17 @@ def read_env() -> dict:
         return {}
     pairs = (l.partition("=") for l in ENV.read_text(encoding="utf-8-sig").splitlines() if not l.lstrip().startswith("#"))
     return {k.strip(): v.strip().strip("\"'") for k, _, v in pairs if k.strip()}
+
+
+def write_env(key: str, value: str):
+    """Changes one line of .env and leaves the others as they are."""
+    lines = ENV.read_text(encoding="utf-8-sig").splitlines() if ENV.exists() else []
+    at = [i for i, l in enumerate(lines) if l.partition("=")[0].strip() == key]
+    if at:
+        lines[at[-1]] = f"{key}={value}"
+    else:
+        lines.append(f"{key}={value}")
+    ENV.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def new_password() -> str:
@@ -96,14 +116,117 @@ def answers(url: str) -> bool:
         return False
 
 
+# ---------- on the internet ----------
+HOST_RE = re.compile(r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+TUNNEL = "kraing"
+
+
+def tunnel_config() -> Path:
+    return Path.home() / ".cloudflared" / "kraing.yml"
+
+
+def share(host: str) -> int:
+    """Makes a Cloudflare tunnel of its own for Kraing and gives it the address. Other tunnels are not touched."""
+    host = re.sub(r"^https?://", "", host.strip().lower()).rstrip("/")
+    if not HOST_RE.fullmatch(host):
+        print("Write an address such as kraing.example.com")
+        return 1
+    exe = shutil.which("cloudflared")
+    if not exe:
+        print("Kraing needs cloudflared: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/")
+        return 1
+    home = tunnel_config().parent
+    if not (home / "cert.pem").exists():
+        print("Sign in to Cloudflare in the browser and choose your domain…", flush=True)
+        if subprocess.run([exe, "tunnel", "login"]).returncode:
+            return 1
+
+    def find():
+        out = subprocess.run([exe, "tunnel", "list", "--name", TUNNEL, "-o", "json"], capture_output=True, text=True, encoding="utf-8")
+        if out.returncode:
+            print(out.stderr.strip())
+            raise SystemExit(1)
+        return next((t["id"] for t in json.loads(out.stdout or "null") or [] if t["name"] == TUNNEL), None)
+
+    tunnel = find()
+    if not tunnel:
+        if subprocess.run([exe, "tunnel", "create", TUNNEL]).returncode:
+            return 1
+        tunnel = find()
+    key = home / f"{tunnel}.json"
+    if not key.exists():
+        print(f"The tunnel '{TUNNEL}' was made on another computer. Delete it at Cloudflare, then try again.")
+        return 1
+    # stops with an error when the address is already used for something else
+    if subprocess.run([exe, "tunnel", "route", "dns", tunnel, host]).returncode:
+        print(f"{host} could not be used. Choose another address, or delete its DNS record at Cloudflare first.")
+        return 1
+    port = int(read_env().get("WEB_PORT") or 3000)
+    tunnel_config().write_text(f"tunnel: {tunnel}\ncredentials-file: '{key}'\ningress:\n  - hostname: {host}\n"
+                               f"    service: http://127.0.0.1:{port}\n  - service: http_status:404\n", encoding="utf-8")
+    write_env("PUBLIC_HOST", host)
+    print(f"\nReady. Start Kraing again: it will also be at https://{host}")
+    return 0
+
+
+# ---------- backup ----------
+def backup() -> int:
+    """backups/kraing-<time>.zip: the database, the audio, and the handwriting work. Kraing may keep running."""
+    env = read_env()
+    data = Path(env.get("ASR_DATA_DIR") or ROOT / "data")
+    work = Path(env.get("HANDWRITING_WORK") or data / "handwriting_work")
+    out = ROOT / "backups" / f"kraing-{datetime.datetime.now():%Y-%m-%d-%H%M%S}.zip"
+    out.parent.mkdir(exist_ok=True)
+    part = out.with_suffix(".part")
+    n = 0
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as z:
+        for folder, name in ((data, "data"), (work, "handwriting_work")):
+            if not folder.is_dir():
+                continue
+            for p in sorted(folder.rglob("*")):
+                rel = p.relative_to(folder)
+                if not p.is_file() or p.name in ("app.db", "app.db-wal", "app.db-shm", "app.db-journal"):
+                    continue
+                if name == "data" and folder / rel.parts[0] == work:       # comes in its own folder
+                    continue
+                z.write(p, f"{name}/{rel.as_posix()}")
+                n += 1
+        if (data / "app.db").exists():                                       # a whole copy, also while people work
+            copy = Path(tmp) / "app.db"
+            src, dst = sqlite3.connect(data / "app.db"), sqlite3.connect(copy)
+            src.backup(dst)
+            src.close(), dst.close()
+            z.write(copy, "data/app.db")
+            n += 1
+    part.replace(out)
+    print(f"Saved {n} files in {out} ({out.stat().st_size / 1e6:.1f} MB). Copy it to another disk or drive.")
+    if env.get("IMAGES_DIR"):
+        print(f"Your photos are not in it. They are in {env['IMAGES_DIR']}")
+    if env.get("DATABASE_URL"):
+        print("The PostgreSQL database is not in it. See docs/deploy.md.")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Start Kraing")
     ap.add_argument("--no-open", action="store_true", help="do not open the browser")
+    sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("share", help="put Kraing on the internet").add_argument("host", help="for example kraing.example.com")
+    sub.add_parser("unshare", help="only this computer again")
+    sub.add_parser("backup", help="save all the work in one ZIP file")
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
+    if args.cmd == "backup":
+        return backup()
     first_env()
+    if args.cmd == "share":
+        return share(args.host)
+    if args.cmd == "unshare":
+        write_env("PUBLIC_HOST", "")
+        print("Start Kraing again: it is only on this computer.")
+        return 0
     env = read_env()
     web_port = int(env.get("WEB_PORT") or 3000)
     url = f"http://localhost:{web_port}"
@@ -141,13 +264,20 @@ def main() -> int:
                          "--images", str(images), "--work", str(work)], ROOT / "tools" / "handwriting"),
         "web app": (next_js("start", "-p", str(web_port), "-H", env.get("WEB_HOST") or "127.0.0.1"), WEB),
     }
+    public = env.get("PUBLIC_HOST")
+    if public and not (shutil.which("cloudflared") and tunnel_config().exists()):
+        print(f"Kraing cannot be opened at https://{public}: run  share.bat  again.")
+        public = None
+    if public:
+        parts["internet address"] = ([shutil.which("cloudflared"), "tunnel", "--no-autoupdate", "--loglevel", "warn",
+                                      "--config", str(tunnel_config()), "run"], ROOT)
     running = {name: subprocess.Popen(cmd, cwd=cwd, env=settings) for name, (cmd, cwd) in parts.items()}
     try:
         for _ in range(120):
             if answers(url + "/api/auth/me") or any(p.poll() is not None for p in running.values()):
                 break
             time.sleep(0.5)
-        print(f"\nKraing is running: {url}\nKeep this window open while you work. Close it to stop.\n", flush=True)
+        print(f"\nKraing is running: {url}" + (f"\nFor your team:    https://{public}" if public else "") + "\nKeep this window open while you work. Close it to stop.\n", flush=True)
         if not args.no_open:
             webbrowser.open(url)
         told = set()

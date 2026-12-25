@@ -10,9 +10,13 @@ data/
 # Web app
 node_modules/
 .next/
+.next-test/
 *.tsbuildinfo
 
 .pytest_cache/
+
+# Made by backup.bat
+backups/
 
 # Local settings and editors
 .env

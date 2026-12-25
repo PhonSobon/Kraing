@@ -26,6 +26,10 @@ On macOS or Linux: `python3 -m venv .venv && .venv/bin/python kraing.py`.
 
 To use your own folder of handwriting photos, set `IMAGES_DIR` in `.env` (and `HANDWRITING_WORK` for an existing `workspace` folder).
 
+### Put it on the internet for your team
+
+See **[docs/deploy.md](docs/deploy.md)**: from your own computer with `share.bat`, or on a server with Docker. `backup.bat` saves all the work.
+
 ### Who may do what with handwriting
 
 Administrators and project managers can do everything. Annotators and reviewers can correct and review pages; uploading, running
@@ -107,7 +111,7 @@ docker compose down             # stop (your data stays in Docker volumes)
   (`pgdata`, `appdata`, `hfcache`), so they survive `docker compose down` and rebuilds. `docker compose down -v`
   deletes them.
 - The speech model (about 265 MB) is downloaded the first time you transcribe.
-- Docker runs the speech tool only. The handwriting tool uses the `claude` command of your computer, so start it with `start.bat`.
+- Handwriting drafts in Docker need `CLAUDE_CODE_OAUTH_TOKEN` in `.env` (see [docs/deploy.md](docs/deploy.md)). Reviewing works without it.
 - Another port for the web app: `WEB_PORT=8080` in `.env`.
 - **PostgreSQL already installed on your computer** (port 5432)? Use it instead of the `db` container, with the
   same data as the Python run: in `.env` set `COMPOSE_PROFILES=` (empty),

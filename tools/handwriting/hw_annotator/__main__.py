@@ -36,6 +36,8 @@ def main(argv=None) -> int:
     sub.choices["serve"].add_argument("--open", action="store_true", help="open the app in the browser")
     sub.choices["serve"].add_argument("--platform", metavar="URL",
                                       help="run inside Kraing: its API at URL says who is signed in")
+    sub.choices["serve"].add_argument("--host", default="127.0.0.1",
+                                      help="address to listen on, only with --platform (0.0.0.0 in Docker)")
     a_auto = sub.choices["auto"]
     a_auto.add_argument("--limit", type=int, default=None)
     a_auto.add_argument("--workers", type=int, default=None, help="parallel requests (default 1 claude_code, 4 api)")
@@ -51,6 +53,8 @@ def main(argv=None) -> int:
     a_push.add_argument("--check", action="store_true", help="only build the files and check them; upload nothing")
     args = ap.parse_args(argv)
 
+    if args.cmd == "serve" and args.host != "127.0.0.1" and not args.platform:
+        ap.error("--host needs --platform: without it, this address has no sign-in")
     if args.images is None:
         ap.error("say where the photos are: --images DIR, or IMAGES_DIR=DIR in the .env file")
     if not args.images.is_dir():
@@ -108,7 +112,7 @@ def main(argv=None) -> int:
     if args.platform:
         from .platform import PREFIX, Platform
         print(f"Handwriting tool: images {store.images_dir}, work {store.workdir}. Open it in Kraing at {PREFIX}", flush=True)
-        uvicorn.run(create_app(store, factory, platform=Platform(args.platform)), host="127.0.0.1", port=args.port,
+        uvicorn.run(create_app(store, factory, platform=Platform(args.platform)), host=args.host, port=args.port,
                     log_level="warning")
         return 0
     try:

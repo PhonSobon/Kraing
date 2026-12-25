@@ -3,7 +3,8 @@
     cd frontend && npm ci && npx next build && cd ..      (once, and after a change of the web app)
     python -m pytest tests
 
-Uses the ports 5100, 5200 and 3000, so stop Kraing first. KRAING_REAL_ASR=1 also runs the real speech model.
+Uses the ports 5100, 5200 and 3000, so stop Kraing first. Or use others: build the web app with API_URL and
+HANDWRITING_URL of KRAING_TEST_PORTS=api,handwriting,web, and NEXT_DIST=.next-test to keep the build of a running Kraing. KRAING_REAL_ASR=1 also runs the real speech model.
 """
 import io
 import os
@@ -25,7 +26,8 @@ pw = pytest.importorskip("playwright.sync_api")
 expect = pw.expect
 expect.set_options(timeout=20000)
 ROOT = Path(__file__).resolve().parent.parent
-WEB = "http://localhost:3000"
+API_PORT, HAND_PORT, WEB_PORT = (int(p) for p in os.environ.get("KRAING_TEST_PORTS", "5100,5200,3000").split(","))
+WEB = f"http://localhost:{WEB_PORT}"
 ADMIN, FIRST, OWN = "Chief#Key12", "Default#123", "Secret#123"
 
 
@@ -41,7 +43,7 @@ def photo(color="white", size=(600, 400)):
 def kraing(tmp_path_factory):
     if not (ROOT / "frontend/.next/BUILD_ID").exists():
         pytest.skip("build the web app first")
-    for port in (5100, 5200, 3000):
+    for port in (API_PORT, HAND_PORT, WEB_PORT):
         with socket.socket() as s:
             if s.connect_ex(("127.0.0.1", port)) == 0:
                 pytest.skip(f"port {port} is in use: stop Kraing first")
@@ -50,12 +52,12 @@ def kraing(tmp_path_factory):
     for n in (1, 2):
         (tmp / f"images/{n}.jpg").write_bytes(photo(size=(600, 400 + n)))
     env = {**os.environ, "ASR_DATA_DIR": str(tmp / "data"), "DATABASE_URL": "sqlite:///" + (tmp / "app.db").as_posix(),
-           "ADMIN_USERNAME": "admin", "ADMIN_PASSWORD": ADMIN, "SECRET_KEY": "test", "HOST": "127.0.0.1", "PORT": "5100",
+           "ADMIN_USERNAME": "admin", "ADMIN_PASSWORD": ADMIN, "SECRET_KEY": "test", "HOST": "127.0.0.1", "PORT": str(API_PORT),
            "KRAING_ENV": str(tmp / ".env"), "HF_TOKEN": "", "FLASK_DEBUG": "0", "NEXT_TELEMETRY_DISABLED": "1", "WEB_URL": WEB}
     cmds = [([sys.executable, "app.py"], "backend"),
-            ([sys.executable, "-m", "hw_annotator", "serve", "--platform", "http://127.0.0.1:5100", "--port", "5200",
+            ([sys.executable, "-m", "hw_annotator", "serve", "--platform", f"http://127.0.0.1:{API_PORT}", "--port", str(HAND_PORT),
               "--images", str(tmp / "images"), "--work", str(tmp / "work")], "tools/handwriting"),
-            ([shutil.which("node"), "node_modules/next/dist/bin/next", "start", "-p", "3000", "-H", "127.0.0.1"], "frontend")]
+            ([shutil.which("node"), "node_modules/next/dist/bin/next", "start", "-p", str(WEB_PORT), "-H", "127.0.0.1"], "frontend")]
     log = (tmp / "log.txt").open("wb")
     procs = [subprocess.Popen(c, cwd=ROOT / d, env=env, stdout=log, stderr=log) for c, d in cmds]
     try:
@@ -261,7 +263,7 @@ def test_reviewer_and_visitor(kraing, browser):
     page.wait_for_url("**/login")
     visitor = browser.new_context().request
     assert visitor.get(WEB + "/handwriting/api/images").status == 401
-    assert visitor.get("http://127.0.0.1:5200/api/images").status == 401
+    assert visitor.get(f"http://127.0.0.1:{HAND_PORT}/api/images").status == 401
     evil = admin.request.post(WEB + "/handwriting/api/export", headers={"Origin": "https://evil.example"})
     assert evil.status == 403
     assert not problems
