@@ -90,7 +90,7 @@ export function FolderUploadPanel() {
       return notify(`Loading stopped after ${done} of ${send.length} files: ${e.message}. The files already sent stay in the task “${ds.name}” — delete it in Tasks and load again.`, "error", 0);
     }
     setProgress(null); setScan(null);
-    notify(`Loaded ${added} clips into the task “${ds.name}” — each clip is a package with its text; assign the people in Members.`, "success");
+    notify(`Loaded ${added} clips into the task “${ds.name}”. Choose who works on it under More, Members.`, "success");
     if (failed.length) notify(`${failed.length} file${failed.length > 1 ? "s" : ""} could not be read: ` +
                               failed.slice(0, 5).map(f => f.file).join(", ") + (failed.length > 5 ? ", …" : ""), "warn", 0);
     if (dups) notify(`${dups} clip${dups > 1 ? "s" : ""} look like audio already in the tool. Open Data → Duplicates to compare them and skip the copies before anyone annotates them.`, "warn", 0);
@@ -100,7 +100,6 @@ export function FolderUploadPanel() {
   const rows = showAll ? scan?.pairs || [] : [...missing, ...labelled].slice(0, PREVIEW);
   return (
     <div className="panel">
-      <b className="sec-title"><Icon name="upload" /> Load a local folder into a task</b>
       <p className="muted">Audio files that already have their labels: a text file with the same name next to each audio
         (<code>a.wav</code> + <code>a.txt</code> or <code>a.json</code>), or a metadata file such as <code>metadata.json</code>, <code>.jsonl</code>,
         <code>metadata.csv</code>, <code>.tsv</code> or <code>file|text</code> lines.</p>
@@ -146,7 +145,7 @@ export function FolderUploadPanel() {
               Also upload the {missing.length} without a label (empty text)</span></label>}
           </div>
           <div className="imp-row">
-            <span className="muted">{send.length} files · {fmtSize(bytes)} — converted to 16 kHz mono on the server</span>
+            <span className="muted">{send.length} files, {fmtSize(bytes)}</span>
             <span style={{ flex: 1 }} />
             {progress && <div className="up-progress"><div className="bar"><div style={{ width: `${100 * progress.done / progress.total}%` }} /></div>
               {progress.done} / {progress.total}</div>}

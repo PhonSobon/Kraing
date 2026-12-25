@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { Icon } from "@/components/Icon";
-import type { IconName } from "@/components/icon-sprite";
 import { Pager } from "@/components/Pager";
+import { When } from "@/components/When";
 import { useNotify } from "@/components/notify";
 import { ROLE_LABEL, useCrumbs, useSession } from "@/components/session";
 import { getJson } from "@/lib/api";
@@ -30,7 +30,7 @@ interface Log { entries: Entry[]; total: number; page: number; pages: number }
 
 const STATUS: Record<Status, [string, string]> = {
   online: ["Online", "done"], offline: ["Signed out", ""], never: ["Never signed in", "error"],
-  default_password: ["Default password", "running"], deactivated: ["Deactivated", "skipped"],
+  default_password: ["First password", "running"], deactivated: ["Deactivated", "skipped"],
 };
 const NO_FILTER = { username: "", role: "", action: "", since: "", until: "", q: "" };
 
@@ -43,7 +43,7 @@ export default function ActivityPage() {
   const [log, setLog] = useState<Log | null>(null);
   const [filter, setFilter] = useState(NO_FILTER);
   const [page, setPage] = useState(1);
-  const [per, setPer] = useState(50);
+  const [per, setPer] = useState(25);
   const [userView, setUserView] = useState({ role: "", status: "", q: "" });
 
   useEffect(() => {   // /activity?user=ana (from Users and roles)
@@ -81,42 +81,38 @@ export default function ActivityPage() {
 
   if (!over) return <div className="boot muted">Loading…</div>;
   const t = over.totals;
-  const cards: { label: string; value: number; icon: IconName; tone?: string; status?: string }[] = [
-    { label: "Active accounts", value: t.users, icon: "users" },
-    { label: "Online now", value: t.online, icon: "check-circle", tone: "ok", status: "online" },
-    { label: "Worked today", value: t.active_today, icon: "dashboard", tone: "ok" },
-    { label: "No activity today", value: t.idle_today, icon: "clock", tone: t.idle_today ? "warn" : "", status: "idle" },
-    { label: "Default password", value: t.default_password, icon: "shield", tone: t.default_password ? "warn" : "", status: "default_password" },
-    { label: "Never signed in", value: t.never, icon: "inbox", tone: t.never ? "warn" : "", status: "never" },
-    { label: "Wrong passwords today", value: t.failed_today, icon: "alert", tone: t.failed_today ? "err" : "" },
+  const cards: { label: string; value: number; tone?: string; status?: string }[] = [
+    { label: "Active accounts", value: t.users },
+    { label: "Online now", value: t.online, tone: "ok", status: "online" },
+    { label: "Worked today", value: t.active_today, tone: "ok" },
+    { label: "No activity today", value: t.idle_today, tone: t.idle_today ? "warn" : "", status: "idle" },
+    { label: "First password", value: t.default_password, tone: t.default_password ? "warn" : "", status: "default_password" },
+    { label: "Never signed in", value: t.never, tone: t.never ? "warn" : "", status: "never" },
+    { label: "Wrong passwords today", value: t.failed_today, tone: t.failed_today ? "err" : "" },
   ];
 
   return (
     <section className="activity">
       <div className="panel headcard act-head">
         <div>
-          <h2>Activity &amp; Status</h2>
-          <p>Every account of every role: who is online, who worked today and who did not, who still has the default
-            password, and everything that was done. Updates every 30 seconds.</p>
+          <h2>Activity</h2>
         </div>
         <button className="sec" onClick={() => Promise.all([loadOverview(), loadLog()]).catch(e => notify(e.message, "error"))}>
           <Icon name="restore" /> Refresh</button>
       </div>
 
-      <ReportPanel today={over.today} />
-
       <div className="act-cards">
         {cards.map(c => (
           <button key={c.label} type="button" className={`act-card ${c.tone || ""}${c.status && userView.status === c.status ? " on" : ""}`}
                   disabled={!c.status} onClick={() => c.status && setUserView(v => ({ ...v, status: v.status === c.status ? "" : c.status! }))}>
-            <Icon name={c.icon} /><b>{c.value}</b><span>{c.label}</span>
+            <b>{c.value}</b><span>{c.label}</span>
           </button>
         ))}
       </div>
 
       <div className="panel">
         <div className="act-bar">
-          <b className="sec-title"><Icon name="users" /> Users ({users.length})</b>
+          <b className="sec-title">Users</b>
           <span style={{ flex: 1 }} />
           <div className="act-roles">
             <button type="button" className={`chip${!userView.role ? " on" : ""}`} onClick={() => setUserView(v => ({ ...v, role: "" }))}>All roles</button>
@@ -126,40 +122,38 @@ export default function ActivityPage() {
             ))}
           </div>
           {(userView.role || userView.status || userView.q) && <button type="button" className="sec" onClick={() => setUserView({ role: "", status: "", q: "" })}>Clear</button>}
-          <input type="search" placeholder="Search user" value={userView.q} onChange={e => setUserView(v => ({ ...v, q: e.target.value }))} />
+          <input type="search" placeholder="Search users" aria-label="Search users" value={userView.q} onChange={e => setUserView(v => ({ ...v, q: e.target.value }))} />
         </div>
         <div className="table-wrap">
-          <table className="pkg-table act-table">
-            <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Last seen</th><th>Last work</th>
-              <th className="num">Today</th><th className="num">7 days</th><th className="num">Wrong passwords</th><th /></tr></thead>
+          <table className="pkg-table act-table fit">
+            <thead><tr><th>User</th><th>Status</th><th className="opt">Last seen</th><th className="opt">Last work</th>
+              <th className="num">Actions today</th><th className="num opt">In 7 days</th><th className="num opt">Wrong passwords</th><th><span className="sr-only">Log</span></th></tr></thead>
             <tbody>
               {users.map(u => {
                 const [label, cls] = STATUS[u.status];
                 const idle = u.active && u.actions_today === 0;
                 return (
                   <tr key={u.username} className={u.active ? "" : "inactive"}>
-                    <td><b>{u.name}</b><div className="pkg-sub">{u.username}</div></td>
-                    <td><span className={`role-pill r-${u.role}`}>{ROLE_LABEL[u.role] || u.role}</span></td>
+                    <td><b>{u.name}</b><div className="pkg-sub">{ROLE_LABEL[u.role] || u.role}</div></td>
                     <td><span className={`st ${cls}`}>{label}</span>
-                      {u.must_change && u.status !== "default_password" && <div className="pkg-sub">default password</div>}</td>
-                    <td>{u.last_login || <span className="muted">Never</span>}</td>
-                    <td>{u.last_seen || <span className="muted">-</span>}</td>
-                    <td>{u.last_action || <span className="muted">Nothing yet</span>}</td>
-                    <td className={`num${idle ? " idle" : ""}`}>{u.actions_today || (idle ? "none" : 0)}</td>
-                    <td className="num">{u.actions_week}</td>
-                    <td className={`num${u.failed_today ? " bad" : ""}`}>{u.failed_today}</td>
-                    <td><a onClick={() => showUser(u.username)}>Log</a></td>
+                      {u.must_change && u.status !== "default_password" && <div className="pkg-sub">First password not changed yet</div>}</td>
+                    <td className="opt"><When at={u.last_seen} none="Never" /></td>
+                    <td className="opt"><When at={u.last_action} none="Nothing yet" /></td>
+                    <td className={`num${idle ? " idle" : ""}`}>{u.actions_today}</td>
+                    <td className="num opt">{u.actions_week}</td>
+                    <td className={`num opt${u.failed_today ? " bad" : ""}`}>{u.failed_today}</td>
+                    <td><div className="acts end"><button className="sec small" aria-label={`Log of ${u.name}`} onClick={() => showUser(u.username)}>Log</button></div></td>
                   </tr>
                 );
               })}
-              {!users.length && <tr><td colSpan={10} className="empty">No user matches.</td></tr>}
+              {!users.length && <tr><td colSpan={8} className="empty">No user matches.</td></tr>}
             </tbody>
           </table>
         </div>
       </div>
 
       <div className="panel" id="actLog">
-        <b className="sec-title"><Icon name="file" /> Activity log{log ? <span className="count-note" style={{ fontWeight: 400 }}>{log.total} entries</span> : null}</b>
+        <b className="sec-title act-log-title">What was done</b>
         <div className="act-filters">
           <select aria-label="User" value={filter.username} onChange={e => set("username", e.target.value)}>
             <option value="">Every user</option>
@@ -175,32 +169,31 @@ export default function ActivityPage() {
           </select>
           <DateRangePicker label="Log dates" since={filter.since} until={filter.until} max={over.today}
                            onChange={(since, until) => { setFilter(f => ({ ...f, since, until })); setPage(1); }} />
-          <input type="search" placeholder="Search details" value={filter.q} onChange={e => set("q", e.target.value)} />
+          <input type="search" placeholder="Search details" aria-label="Search details" value={filter.q} onChange={e => set("q", e.target.value)} />
           <button type="button" className="sec small" disabled={JSON.stringify(filter) === JSON.stringify(NO_FILTER)}
                   onClick={() => { setFilter(NO_FILTER); setPage(1); }}>Clear</button>
         </div>
         <div className="table-wrap">
-          <table className="pkg-table act-table">
-            <thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Details</th><th>Result</th><th>IP</th></tr></thead>
+          <table className="pkg-table act-table fit">
+            <thead><tr><th>Time</th><th>User</th><th>Action</th><th className="opt">Details</th><th className="opt">IP address</th></tr></thead>
             <tbody>
               {log?.entries.map(e => (
                 <tr key={e.id} className={e.ok ? "" : "refused"}>
-                  <td className="nowrap">{e.at}</td>
-                  <td><a onClick={() => set("username", e.username)}>{e.username}</a></td>
-                  <td>{e.role ? ROLE_LABEL[e.role] || e.role : ""}</td>
-                  <td>{e.label}{e.count > 1 && <span className="pill">×{e.count}</span>}</td>
-                  <td className="act-detail">{e.detail}</td>
-                  <td>{e.ok ? <span className="st done">OK</span> : <span className="st error">Refused</span>}</td>
-                  <td className="muted">{e.ip}</td>
+                  <td><When at={e.at} /></td>
+                  <td><button type="button" className="link" title="Show only this user" onClick={() => set("username", e.username)}>{e.username}</button></td>
+                  <td>{e.label}{e.count > 1 && <span className="pill">{e.count} times</span>}{!e.ok && <div><span className="st error">Refused</span></div>}</td>
+                  <td className="act-detail opt">{e.detail}</td>
+                  <td className="muted opt">{e.ip}</td>
                 </tr>
               ))}
-              {log && !log.entries.length && <tr><td colSpan={7} className="empty">Nothing logged for these filters.</td></tr>}
+              {log && !log.entries.length && <tr><td colSpan={5} className="empty">Nothing logged for these filters.</td></tr>}
             </tbody>
           </table>
         </div>
         {log && <Pager page={log.page} pages={log.pages} onPage={setPage} label={`${log.total} entries`}
                        perPage={per} perOptions={[25, 50, 100, 200]} onPer={n => { setPer(n); setPage(1); }} />}
       </div>
+      <ReportPanel today={over.today} />
     </section>
   );
 }
@@ -217,7 +210,7 @@ function periods(today: string) {
   const weeks = Array.from({ length: 12 }, (_, k) => {
     const a = new Date(mon); a.setDate(mon.getDate() - 7 * k);
     const b = new Date(a); b.setDate(a.getDate() + 6);
-    return [iso(a), `${k === 0 ? "This week" : k === 1 ? "Last week" : "Week of"} · ${fmtDay(a)} – ${fmtDay(b)}`];
+    return [iso(a), `${k === 0 ? "This week" : k === 1 ? "Last week" : "Week of"}: ${fmtDay(a)} – ${fmtDay(b)}`];
   });
   const months = Array.from({ length: 12 }, (_, k) => {
     const a = new Date(t.getFullYear(), t.getMonth() - k, 1);
@@ -251,8 +244,8 @@ function ReportPanel({ today }: { today: string }) {
   return (
     <div className="panel report-panel">
       <div className="act-bar">
-        <b className="sec-title"><Icon name="download" /> Download report (Excel)</b>
-        <span className="muted">Everyone&apos;s status, sign-ins, actions per day, annotation / review / cleaning work and the full log for the period.</span>
+        <b className="sec-title">Excel report</b>
+        <span className="muted">Status, work and log of every user in one file.</span>
       </div>
       <div className="report-row">
         <div className="presets" role="group" aria-label="Report period">
@@ -267,7 +260,7 @@ function ReportPanel({ today }: { today: string }) {
         {kind === "custom" && <DateRangePicker label="Report dates" since={pick.since} until={pick.until} max={today} placeholder="Choose the dates"
                                                 onChange={(since, until) => setPick({ ...pick, since, until })} />}
         <button type="button" onClick={get} disabled={busy}>
-          {busy ? <><Icon name="loader" className="spin" /> Preparing…</> : <><Icon name="download" /> Download .xlsx</>}</button>
+          {busy ? <><Icon name="loader" className="spin" /> Preparing…</> : <><Icon name="download" /> Download report</>}</button>
       </div>
     </div>
   );

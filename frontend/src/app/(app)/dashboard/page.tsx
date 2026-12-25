@@ -13,9 +13,9 @@ import { useCrumbs, useSession } from "@/components/session";
 type Tab = "projects" | "team";
 const TABS: { id: Tab; label: string; icon: IconName; perm: string; text: string }[] = [
   { id: "projects", label: "Projects", icon: "file", perm: "task.manage",
-    text: "Where the work stands: tasks, packages through annotation and review, and what needs a manager." },
+    text: "Every task, and what needs you." },
   { id: "team", label: "Team", icon: "users", perm: "users.manage",
-    text: "What every user produced: hours annotated, packages done, returned and accepted, reviews and cleaned clips." },
+    text: "What each person has done." },
 ];
 
 export default function DashboardPage() {
@@ -44,7 +44,7 @@ export default function DashboardPage() {
       <header className="dash-head">
         <div>
           <h2>Progress</h2>
-          <p>{current.text} Updates every minute.</p>
+          <p>{current.text}</p>
         </div>
         <button className="sec" onClick={() => setRefresh(n => n + 1)}><Icon name="restore" /> Refresh</button>
       </header>

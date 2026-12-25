@@ -72,8 +72,7 @@ export default function DuplicatesPage() {
       <header className="dash-head">
         <div>
           <h2>Duplicates</h2>
-          <p>Audio that was uploaded or loaded more than once — also in another format, louder or quieter, or cut out of a
-            longer recording. Skip the copies before anyone annotates them, so the same speech is not done and paid twice.</p>
+          <p>Audio that is in the tool more than once. Skip the copies, so the same speech is not annotated twice.</p>
         </div>
         <button className="sec" onClick={load}><Icon name="restore" /> Refresh</button>
       </header>
@@ -95,7 +94,7 @@ export default function DuplicatesPage() {
         <div className={`kpi ${openPkgs ? "warn" : ""}`}>
           <div className="kpi-top"><span className="kpi-icon"><Icon name="list-checks" /></span>Duplicate packages open</div>
           <div className="kpi-value">{openPkgs}</div>
-          <div className="kpi-sub">still to annotate or review — skip them</div>
+          <div className="kpi-sub">still to annotate or review</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-icon"><Icon name="clock" /></span>Duplicate speech</div>
@@ -119,7 +118,7 @@ export default function DuplicatesPage() {
 
         {!pairs.length ? (
           <div className="dash-none"><Icon name="check-circle" />
-            {rep.pairs.length ? "Every duplicate is handled." : rep.missing ? "Nothing found so far — still checking." : "No duplicate audio. Every recording is unique."}
+            {rep.pairs.length ? "Every duplicate is handled." : rep.missing ? "Nothing found so far. Still checking." : "No duplicate audio. Every recording is unique."}
           </div>
         ) : (
           <ul className="dup-list">
@@ -169,7 +168,7 @@ function SideView({ label, s }: { label: string; s: Side }) {
       <span className="dup-label">{label}</span>
       <b title={s.name}>{s.name}</b>
       <span className="muted">
-        {s.task_id ? <Link href={`/tasks/${s.task_id}`}>{s.task || "task"}</Link> : "Upload & Crop"} · {s.created.slice(0, 16)} · {secs(s.duration)}
+        {s.task_id ? <Link href={`/tasks/${s.task_id}`}>{s.task || "task"}</Link> : "Not in a task yet"}, {s.created.slice(0, 16)}, {secs(s.duration)}
       </span>
       <audio controls preload="none" src={`/api/audios/${s.id}/audio#t=${s.start}`} />
       <span className="muted dup-from">plays from {at(s.start)}, where the shared speech starts</span>

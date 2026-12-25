@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
+import { When } from "@/components/When";
 import type { IconName } from "@/components/icon-sprite";
 import { useNotify } from "@/components/notify";
 import { useSession } from "@/components/session";
@@ -56,7 +57,6 @@ const STATUS: Record<Status, { label: string; cls: string }> = {
   finished: { label: "Finished", cls: "ok" },
 };
 const ATTENTION: Record<string, IconName> = { waiting_pull: "inbox", stale: "clock", returned: "alert" };
-const KIND: Record<string, string> = { hub: "Hugging Face", local: "Local folder" };
 const ago = (stamp: string | null) => {
   if (!stamp) return "";
   const d = (Date.now() - new Date(stamp.replace(" ", "T")).getTime()) / 86400000;
@@ -97,24 +97,23 @@ export function ProjectsView({ refresh }: { refresh: number }) {
         <Link className="dash-alert" href="/duplicates">
           <Icon name="copy" />
           <span><b>{dups.packages_open} package{dups.packages_open > 1 ? "s" : ""} are duplicates of audio already in the tool</b>
-            Skip them before anyone annotates — or is paid for — the same speech twice.</span>
+            Skip them, so the same speech is not annotated twice.</span>
           <Icon name="chevron-right" />
         </Link>)}
       <div className="kpis">
         <Kpi icon="file" label="Tasks" value={t.total}
-             sub={`${t.finished} finished · ${t.pulled} pulled · ${t.waiting_pull} waiting for pull`} />
+             sub={`${t.finished} finished, ${t.waiting_pull} waiting for an annotator`} />
         <Kpi icon="check" label="Packages completed" value={p.completed} of={p.total}
-             sub={`${pct(p.completed, p.total)}% of ${p.total} packages · ${hrs(dash.hours.total)}`} />
+             sub={`${pct(p.completed, p.total)}% done, ${hrs(dash.hours.total)} of speech`} />
         <Kpi icon="shield" label="Waiting for review" value={pl.inspecting} tone={pl.inspecting ? "warn" : ""}
-             sub={dash.waiting.inspecting ? `oldest waits ${ago(dash.waiting.inspecting)}` : "nothing waiting"} />
+             sub={dash.waiting.inspecting ? `The oldest waits ${ago(dash.waiting.inspecting)}` : pl.inspecting ? "Completed by annotators" : "Nothing waits"} />
         <Kpi icon="check-circle" label="Accepted" value={pl.accepted} tone="ok"
-             sub={`${hrs(dash.hours.accepted, "0h")} of speech${pl.returned ? ` · ${pl.returned} returned to fix` : ""}`} />
+             sub={`${hrs(dash.hours.accepted, "0h")} of speech${pl.returned ? `, ${pl.returned} returned to fix` : ""}`} />
       </div>
 
       <div className="dash-row two-one">
         <div className="panel">
-          <div className="dash-title"><Icon name="dashboard" /><b>Review pipeline</b>
-            <span className="muted">{p.total} packages · {hrs(dash.hours.total)}</span></div>
+          <div className="dash-title"><Icon name="dashboard" /><b>Where the packages are</b></div>
           <div className="dash-stack" role="img" aria-label={STAGES.map(s => `${s.label} ${pl[s.key] || 0}`).join(", ")}>
             {STAGES.filter(s => pl[s.key]).map(s => (
               <div key={s.key} style={{ flexGrow: pl[s.key], background: s.color }} title={`${s.label}: ${pl[s.key]} (${pct(pl[s.key], p.total + pl.skipped)}%)`} />
@@ -152,7 +151,7 @@ export function ProjectsView({ refresh }: { refresh: number }) {
         <DailyChart daily={dash.daily} max={maxDay} />
       </div>
 
-      <div className="dash-row three">
+      <div className={`dash-row ${dash.cleaning.datasets > 0 ? "three" : "two"}`}>
         <div className="panel">
           <div className="dash-title"><Icon name="alert" /><b>Needs attention</b>
             {dash.attention.length > 0 && <span className="count">{dash.attention.length}</span>}</div>
@@ -163,7 +162,7 @@ export function ProjectsView({ refresh }: { refresh: number }) {
                   <Icon name={ATTENTION[a.kind]} /><span><b>{a.name}</b>{a.text}</span><Icon name="chevron-right" />
                 </li>))}
             </ul>
-          ) : <div className="dash-none"><Icon name="check-circle" />Nothing waiting — every task is moving.</div>}
+          ) : <div className="dash-none"><Icon name="check-circle" />Nothing. Every task is moving.</div>}
         </div>
 
         <div className="panel">
@@ -179,19 +178,19 @@ export function ProjectsView({ refresh }: { refresh: number }) {
               : <span className="muted">Every annotator has an unfinished task.</span>}
           </div>
           {free.length > t.waiting_pull &&
-            <p className="dash-hint">{free.length - t.waiting_pull} annotator(s) have nothing to pull — push more tasks.</p>}
+            <p className="dash-hint">Push more tasks: there is nothing for them to pull.</p>}
         </div>
 
-        <div className="panel">
+        {dash.cleaning.datasets > 0 && <div className="panel">
           <div className="dash-title"><Icon name="database" /><b>Dataset cleaning</b></div>
           <dl className="dash-list">
             <div><dt>Dataset batches</dt><dd>{dash.cleaning.datasets}</dd></div>
             <div><dt>Clips to review</dt><dd>{dash.cleaning.todo}</dd></div>
             <div><dt>Likely bad</dt><dd className={dash.cleaning.likely_bad ? "bad" : ""}>{dash.cleaning.likely_bad}</dd></div>
-            <div><dt>Accepted</dt><dd>{dash.cleaning.accepted}<small> · {hrs(dash.cleaning.accepted_hours)}</small></dd></div>
+            <div><dt>Accepted</dt><dd>{dash.cleaning.accepted}<small>, {hrs(dash.cleaning.accepted_hours)}</small></dd></div>
             <div><dt>Rejected</dt><dd className={dash.cleaning.rejected ? "bad" : ""}>{dash.cleaning.rejected}</dd></div>
           </dl>
-        </div>
+        </div>}
       </div>
 
       <div className="panel dash-panel">
@@ -206,39 +205,35 @@ export function ProjectsView({ refresh }: { refresh: number }) {
               {STATUS[s].label} <span>{t[s]}</span></button>))}
         </div>
         <div className="table-wrap">
-          <table className="pkg-table act-table dash-table">
+          <table className="pkg-table act-table dash-table fit">
             <thead><tr>
-              <th>Task</th><th>Status</th><th>Annotator</th><th>Progress</th>
-              <th className="num">To annotate</th><th className="num">Returned</th><th className="num">To review</th>
-              <th className="num">Accepted</th><th className="num">Speech</th><th>Last save</th>
+              <th>Task</th><th className="opt">Status</th><th className="opt">Annotator</th><th>Progress</th>
+              <th className="num opt">To annotate</th><th className="num opt">Returned</th><th className="num opt">To review</th>
+              <th className="num opt">Accepted</th><th className="opt">Saved</th>
             </tr></thead>
             <tbody>
               {rows.map(r => {
                 const done = pct(r.completed, r.packages), acc = pct(r.stages.accepted, r.packages);
                 return (
                   <tr key={r.id} className="click" onClick={() => router.push(`/tasks/${r.id}`)}>
-                    <td><b>{r.name}</b><div className="pkg-sub">{KIND[r.kind] || "Upload & Crop"} · {r.created.slice(0, 10)}</div></td>
-                    <td><span className={`pill ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span></td>
-                    <td>{r.pulled.length ? r.pulled.map(x => <div key={x.username}>{nameOf(x.username)}<div className="pkg-sub">pulled {x.at.slice(0, 16)}</div></div>)
+                    <td><b>{r.name}</b><div className="pkg-sub">{r.hours ? `${hrs(r.hours)} of speech` : "No speech yet"}</div></td>
+                    <td className="opt"><span className={`pill ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span></td>
+                    <td className="opt">{r.pulled.length ? r.pulled.map(x => <div key={x.username}>{nameOf(x.username)}</div>)
                       : r.annotators.map(nameOf).join(", ") || <span className="muted">–</span>}</td>
                     <td><div className="dash-prog" title={`${done}% completed, ${acc}% accepted`}>
                       <div style={{ width: `${done}%` }} /><div className="acc" style={{ width: `${acc}%` }} /></div>
-                      <div className="pkg-sub nowrap">{r.completed} / {r.packages} completed</div></td>
-                    <td className="num">{r.stages.annotating}</td>
-                    <td className={`num${r.stages.returned ? " bad" : ""}`}>{r.stages.returned}</td>
-                    <td className="num">{r.stages.inspecting}</td>
-                    <td className="num ok">{r.stages.accepted}</td>
-                    <td className="num nowrap">{hrs(r.hours)}</td>
-                    <td className="nowrap">{r.last_save.slice(0, 16)}</td>
+                      <div className="pkg-sub nowrap">{r.completed} of {r.packages}</div></td>
+                    <td className="num opt">{r.stages.annotating}</td>
+                    <td className={`num opt${r.stages.returned ? " bad" : ""}`}>{r.stages.returned}</td>
+                    <td className="num opt">{r.stages.inspecting}</td>
+                    <td className="num ok opt">{r.stages.accepted}</td>
+                    <td className="opt"><When at={r.last_save} /></td>
                   </tr>);
               })}
-              {!rows.length && <tr><td colSpan={10} className="empty">No task matches.</td></tr>}
+              {!rows.length && <tr><td colSpan={9} className="empty">No task matches.</td></tr>}
             </tbody>
           </table>
         </div>
-        <p className="muted work-note">Completed = the annotator pressed Complete (waiting for review or accepted). Pulled = an
-          annotator pulled the task themselves. &quot;Accepted at the first review&quot; counts each package once, by its first
-          review decision.</p>
       </div>
     </>
   );

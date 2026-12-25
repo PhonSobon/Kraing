@@ -5,7 +5,7 @@
 import { fmtT, r3 } from "./format";
 import type { Seg, Word } from "./types";
 
-const RULER = 24, WAVE_H = 170, MAX_PPS = 400;
+const RULER = 24, WAVE_H = 120, MAX_PPS = 400;
 
 export interface EditorElements {
   canvas: HTMLCanvasElement; box: HTMLElement; hbar: HTMLElement; spacer: HTMLElement; clock: HTMLElement;
@@ -344,7 +344,9 @@ export class CutEditor {
     if (!this.session) return;
     const fit = this.viewW() / Math.max(this.session.duration, 0.1), v = +this.el.zoom.value / 100;
     this.pps = fit >= MAX_PPS ? fit : fit * Math.pow(MAX_PPS / fit, v);
-    this.el.spacer.style.width = Math.ceil(this.session.duration * this.pps) + "px";
+    const wide = Math.ceil(this.session.duration * this.pps);
+    this.el.spacer.style.width = wide + "px";
+    this.el.hbar.hidden = wide <= this.viewW() + 1;        // the whole audio is in view: nothing to scroll
     if (keepT != null) this.el.hbar.scrollLeft = keepT * this.pps - (atX != null ? atX : this.viewW() / 2);
     this.draw();
   }

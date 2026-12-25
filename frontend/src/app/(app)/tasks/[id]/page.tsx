@@ -1,6 +1,6 @@
 "use client";
-// One task: "Task Batch List" (packages = crops; tabs Todo / Review / Done, filters, duration
-// stats, Recognize all, members, export, push to the Hub) and the package view of one package (PackageView).
+// One task: its packages (= crops; tabs To annotate / To review / Done, filters), one main button for the next step,
+// the other actions under More (members, Recognize all, export, push to the Hub), and the package view of one package (PackageView).
 // A task made by Load Data from a Hugging Face dataset shows its loading job and fills in while the clips arrive.
 import { use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
@@ -8,20 +8,23 @@ import { HubPushDialog } from "@/components/HubPushDialog";
 import { Icon } from "@/components/Icon";
 import { JobBox, useJob } from "@/components/JobBox";
 import { MembersDialog } from "@/components/MembersDialog";
+import { MoreMenu } from "@/components/MoreMenu";
 import { Pager } from "@/components/Pager";
-import { LangSelect, MODEL_HINT, PackageView, type AsrLang } from "@/components/task/PackageView";
+import { MODEL_HINT, PackageView, type AsrLang } from "@/components/task/PackageView";
+import { When } from "@/components/When";
 import { useNotify } from "@/components/notify";
 import { useCrumbs, useSession } from "@/components/session";
 import { api, download, getJson } from "@/lib/api";
-import { fmtHms, fmtT } from "@/lib/format";
+import { count, fmtDur, fmtHms } from "@/lib/format";
 import {
   cropLabel, cropStage, cropState, handTyped, inTab, liveParts, reviewerOf, STATUS, syncCrop, TAB_LABEL, TABS, type Tab,
 } from "@/lib/review";
 import { TaskStore, type Pkg } from "@/lib/task-store";
-import type { Members, Task, TaskSummary } from "@/lib/types";
+import type { Task, TaskSummary } from "@/lib/types";
 
 /** member roles a task can be opened to for claiming */
 const ROLE_GROUP: Record<string, string> = { annotator: "Annotators", inspector: "Reviewers" };
+const NO_FILTER = { q: "", annotator: "", reviewer: "" };
 const INCLUDE_STAGES: Record<string, string[]> = { accepted: ["accepted"], done: ["inspecting", "accepted"] };
 
 export default function TaskPage({ params }: { params: Promise<{ id: string }> }) {
@@ -45,21 +48,19 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
 function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: string) => boolean; nameOf: (u: string) => string; reload: () => Promise<void> }) {
   const { me } = useSession();
   const { notify } = useNotify();
-  const router = useRouter();
   useSyncExternalStore(store.subscribe, () => store.version, () => store.version);
   const task = store.task, acc = task.access!, crops = store.crops;
   const mine: Tab = me.role === "inspector" ? "review" : "todo";
   const [tab, setTab] = useState<Tab>(() => [mine, ...TABS].find(t => crops.some(c => inTab(c.seg, t))) || mine);
-  const [f, setF] = useState({ audio: "", pkg: "", annotator: "", reviewer: "" });
+  const [f, setF] = useState(NO_FILTER);
   const [page, setPage] = useState(1), [per, setPer] = useState(10);
   const [cur, setCur] = useState(-1);
   const [taskStatus, setTaskStatus] = useState("");
   const [recRunning, setRecRunning] = useState(false);
-  const [recLang, setRecLang] = useState<AsrLang>("km");
   const recStop = useRef({ stop: false });
   const [members, setMembers] = useState(false), [pushing, setPushing] = useState(false), [sharing, setSharing] = useState(false);
   const [include, setInclude] = useState("accepted");
-  const [dlAudio, setDlAudio] = useState("");                            // the audio "Download audio" saves
+  const [picking, setPicking] = useState(false);                         // choosing the audio to download
 
   useEffect(() => {                                       // save before leaving the page / logging out
     const flush = () => { store.flush(); };
@@ -78,8 +79,8 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
   // ---------- list ----------
   /** the filters except the tab (the tab counts use them too) */
   const matches = useCallback((c: Pkg) => {
-    const qa = f.audio.trim().toLowerCase(), qp = f.pkg.trim().toLowerCase();
-    return (!qa || c.audio.name.toLowerCase().includes(qa)) && (!qp || c.pkg.toLowerCase().includes(qp)) &&
+    const q = f.q.trim().toLowerCase();
+    return (!q || c.pkg.toLowerCase().includes(q) || c.audio.name.toLowerCase().includes(q)) &&
            (!f.annotator || (c.seg.annotator || "") === f.annotator) &&
            (!f.reviewer || reviewerOf(c.seg) === f.reviewer);
   }, [f]);
@@ -95,15 +96,9 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
   const step = (d: number) => {
     const l = workList(), next = l[l.indexOf(cur) + d];
     if (next != null) setCur(next);
-    else if (d > 0) { setCur(-1); setTaskStatus(`That was the last package in ${TAB_LABEL[tab]}.`); }
+    else if (d > 0) { setCur(-1); setTaskStatus("That was the last package of this list."); }
   };
 
-  const handler = (c: Pkg) => {
-    const m: Members = task.members, g = cropStage(c.seg);
-    const names = g === "inspecting" ? m.inspector
-                : ["annotating", "returned"].includes(g) ? (c.seg.annotator ? [c.seg.annotator] : m.annotator) : [];
-    return names.map(nameOf).join(", ");
-  };
   const openLabel = (c: Pkg) => {
     const g = cropStage(c.seg);
     if (g === "inspecting" && acc.review) return "Review";
@@ -121,7 +116,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
   const passed = live.filter(c => cropStage(c.seg) === "accepted").reduce((a, c) => a + len(c), 0);
 
   // ---------- Recognize all (every segment without text in the task) ----------
-  const recognizeAll = async () => {
+  const recognizeAll = async (recLang: AsrLang) => {
     const stop = recStop.current = { stop: false };
     setRecRunning(true);
     const todo = crops.filter(c => !c.seg.deleted && store.editable(c)).flatMap(c =>
@@ -142,7 +137,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
       syncCrop(c.seg);
       store.markDirty(c);
       if (fatal) {
-        setTaskStatus("Stopped — " + p.error);
+        setTaskStatus("Stopped: " + p.error);
         notify("Recognition stopped: " + p.error + "\n" + MODEL_HINT, "error");
         break;
       }
@@ -150,8 +145,9 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
     setRecRunning(false);
     if (fatal) return;
     const err = crops.filter(c => cropState(c.seg) === "error").length;
-    const msg = `${stop.stop ? "Stopped" : "Finished"}: ${k} segment(s) recognized${err ? `, ${err} package(s) with errors (open them and press Recognize)` : ""}.` +
-                (todo.length ? "" : " Nothing to do — every segment already has text.") + " Check each package in Todo, then press Complete to send it to review.";
+    const msg = !todo.length ? "Every segment already has text."
+      : `${stop.stop ? "Stopped" : "Finished"}: ${count(k, "segment")} recognized.` + (err ? ` ${count(err, "package")} failed: open them and press Recognize.` : "") +
+        " Check the text of each package, then press Complete.";
     setTaskStatus(msg);
     notify(msg, err ? "warn" : stop.stop ? "info" : "success");
   };
@@ -159,7 +155,7 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
   const exportZip = async () => {
     await store.flush();
     download(`/api/tasks/${task.id}/export`);
-    notify(`Exporting “${task.name}” — the ZIP will download in a moment.`, "info");
+    notify(`Preparing the ZIP of “${task.name}”. The download starts in a moment.`, "info");
   };
 
   /** one package's audio (its start–end of the source audio) as a WAV, instead of the whole task ZIP */
@@ -206,8 +202,8 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
 
   const m = task.members;
   const membersText = [["Annotators", m.annotator], ["Reviewers", m.inspector]]
-    .filter(([, l]) => (l as string[]).length).map(([label, l]) => `${label}: ${(l as string[]).map(nameOf).join(", ")}`).join(" · ")
-    || (acc.manage ? "Nobody is assigned yet — press Members." : "");
+    .filter(([, l]) => (l as string[]).length).map(([label, l]) => `${label}: ${(l as string[]).map(nameOf).join(", ")}`).join(". ")
+    || (acc.manage ? "Nobody works on this task yet. Push it to annotators, or choose people under More, Members." : "");
   const openText = task.open_roles?.length && acc.manage
     ? `Open for pulling: ${task.open_roles.map(r => ROLE_GROUP[r] || r).join(", ")}` : "";
 
@@ -217,71 +213,54 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
                         onStep={step} onBack={() => setCur(-1)} onAllDone={() => setCur(-1)} />;
   }
 
+  const next = crops.findIndex(c => inTab(c.seg, claimTab));
+  const start = () => { setTab(claimTab); setCur(next); };
+  const canPush = can("hub.push") && (crops.some(c => cropState(c.seg) === "done") || pushJob.running);
+  const pushFirst = acc.manage && !pushed && !m.annotator.length;       // nobody works on it yet: that is the next step
+  const canStart = (acc.edit || acc.review) && claimTab !== "done" && next >= 0;
+  const shareBtn = (cls: string) => <button className={cls} disabled={sharing || (pushed && pullers.length > 0)}
+    title={pushed && pullers.length ? "Someone already pulled this task, so it cannot be taken back" : undefined} onClick={share}>
+    <Icon name={sharing ? "loader" : pushed ? "x" : "upload"} className={sharing ? "spin" : ""} /> {pushed ? "Take back from annotators" : "Push to annotators"}</button>;
+
   return (
     <section>
       <div className="panel headcard">
         <div className="task-head">
           <div>
             <h2>{task.name}{acc.edit ? "" : <span className="pill" style={{ marginLeft: 10, verticalAlign: 3 }}>Read only</span>}</h2>
-            <p>{membersText || "Packages of this task"}{openText && <span className="pill" style={{ marginLeft: 8 }}>{openText}</span>}
+            <p>{membersText}{openText && <span className="pill" style={{ marginLeft: 8 }}>{openText}</span>}
               {acc.manage && pullers.length > 0 && <span className="pill pulled" style={{ marginLeft: 8 }}
-                title={pullers.map(p => `${nameOf(p.username)} pulled it ${p.at}`).join(" · ")}>
+                title={pullers.map(p => `${nameOf(p.username)} pulled it ${p.at}`).join(", ")}>
                 <Icon name="users" /> Pulled by {pullers.map(p => nameOf(p.username)).join(", ")}</span>}</p>
             {task.source && <p className="muted">
               {task.source.kind === "hub" ? <>Loaded from <a href={`https://huggingface.co/datasets/${task.source.repo}`} target="_blank" rel="noopener">{task.source.repo}</a>
-                {` · ${task.source.config} / ${task.source.split}`}{task.source.max_rows ? ` · rows ${task.source.start_row}–${(task.source.start_row || 0) + task.source.max_rows - 1}` : ""}</>
-                : "Loaded from a local folder"}
-              {" · every clip is one package with its text already filled in — check it against the audio, no recognition needed"}
-              {task.source.failed ? ` · ${task.source.failed} files could not be read` : ""}</p>}
+                {`, ${task.source.config} / ${task.source.split}`}{task.source.max_rows ? `, rows ${task.source.start_row}–${(task.source.start_row || 0) + task.source.max_rows - 1}` : ""}</>
+                : "Loaded from a folder"}
+              {". Every clip already has its text: check it against the audio."}
+              {task.source.failed ? ` ${count(task.source.failed, "file")} could not be read.` : ""}</p>}
           </div>
-          <button className="sec back" onClick={() => router.push("/tasks")}><Icon name="arrow-left" /> Back</button>
+          <div className="head-acts">
+            <MoreMenu>
+              {canStart && pushFirst && <button onClick={start}><Icon name="play" /> {claimTab === "review" ? "Review next" : "Annotate next"}</button>}
+              {acc.edit && can("asr.run") && !task.source && <>   {/* loaded data has its text: nothing to recognize */}
+                <button disabled={recRunning} title="Write the text of every segment that has none" onClick={() => recognizeAll("km")}><Icon name="recognize" /> Recognize all, Khmer</button>
+                <button disabled={recRunning} title="Write the text of every segment that has none" onClick={() => recognizeAll("en")}><Icon name="recognize" /> Recognize all, English</button></>}
+              {acc.manage && <button onClick={() => setMembers(true)}><Icon name="users" /> Members</button>}
+              {acc.manage && !pushFirst && shareBtn("")}
+              {can("data.export") && <button onClick={exportZip}><Icon name="download" /> Export as ZIP</button>}
+              {can("data.export") && task.audios.length > 0 && <button onClick={() => setPicking(true)}><Icon name="download" /> Download one audio</button>}
+              {canPush && <button disabled={pushJob.running} onClick={openPush}><Icon name="upload" /> Push to Hugging Face</button>}
+            </MoreMenu>
+            {pushFirst ? shareBtn("")
+              : canStart ? <button onClick={start}><Icon name="play" /> {claimTab === "review" ? "Review next" : "Annotate next"}</button>
+              : canPush && <button disabled={pushJob.running} onClick={openPush}><Icon name="upload" /> Push to Hugging Face</button>}
+          </div>
         </div>
       </div>
 
       <div className="panel">
-        <div className="filter-bar">
-          <div className="search sm"><input type="search" placeholder="Audio name" aria-label="Search by audio name" value={f.audio}
-                                            onChange={e => setFilter("audio", e.target.value)} />
-            <button type="button" tabIndex={-1} aria-hidden="true"><Icon name="search" /></button></div>
-          <div className="search sm"><input type="search" placeholder="Package ID" aria-label="Search by package ID" value={f.pkg}
-                                            onChange={e => setFilter("pkg", e.target.value)} />
-            <button type="button" tabIndex={-1} aria-hidden="true"><Icon name="search" /></button></div>
-          {([["annotator", "All annotators", (c: Pkg) => c.seg.annotator], ["reviewer", "All reviewers", (c: Pkg) => reviewerOf(c.seg)]] as const).map(([k, all, of]) => (
-            <select key={k} aria-label={`Filter by ${k}`} value={f[k]} onChange={e => setFilter(k, e.target.value)}>
-              <option value="">{all}</option>{options(of, f[k]).map(n => <option key={n} value={n}>{nameOf(n)}{nameOf(n) !== n ? ` (${n})` : ""}</option>)}
-            </select>))}
-          {filtering && <button type="button" className="sec" onClick={() => { setF({ audio: "", pkg: "", annotator: "", reviewer: "" }); setPage(1); }}>Clear</button>}
-        </div>
-
-        <div className="pkg-actions">
-          {(acc.edit || acc.review) && <button className="sec" title={`Open the next package in ${TAB_LABEL[claimTab]}`}
-            disabled={!crops.some(c => inTab(c.seg, claimTab))} onClick={() => { const i = crops.findIndex(c => inTab(c.seg, claimTab)); if (i >= 0) { setTab(claimTab); setCur(i); } }}>
-            <Icon name="file" /> Claim Package</button>}
-          {acc.edit && can("asr.run") && !task.source && <>   {/* loaded data has its text: nothing to recognize */}
-            <LangSelect value={recLang} disabled={recRunning} onChange={setRecLang} />
-            <button className="sec" title="Recognize every package that has no text yet" disabled={recRunning} onClick={recognizeAll}><Icon name="recognize" /> Recognize all</button>
-            <button className="stop" disabled={!recRunning} onClick={() => { recStop.current.stop = true; setTaskStatus("Stopping after the current segment…"); }}><Icon name="stop" /> Stop</button>
-          </>}
-          {acc.manage && <button className={pushed ? "sec" : ""} disabled={sharing || (pushed && pullers.length > 0)}
-            title={pushed && pullers.length ? "Someone already pulled this task — it cannot be taken back"
-                   : pushed ? "Annotators can pull this task in Tasks - take it back so only assigned people work on it"
-                   : "Let annotators pull this task themselves from Tasks"} onClick={share}>
-            <Icon name={sharing ? "loader" : pushed ? "x" : "upload"} className={sharing ? "spin" : ""} /> {pushed ? "Take back from annotators" : "Push to annotators"}</button>}
-          {acc.manage && <button className="sec" title="Choose who annotates and reviews this task" onClick={() => setMembers(true)}><Icon name="users" /> Members</button>}
-          {can("data.export") && <button className="sec" title="Download every package of this task as one ZIP" onClick={exportZip}><Icon name="download" /> Export task ZIP</button>}
-          {can("data.export") && task.audios.length > 0 && <span className="nowrap">
-            <select aria-label="Audio to download" value={dlAudio || task.audios[0].id} onChange={e => setDlAudio(e.target.value)}
-                    style={{ maxWidth: 220 }}>
-              {task.audios.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>{" "}
-            <button className="sec" title="Download the whole chosen audio of this task as one WAV file (no ZIP)"
-              onClick={() => { const a = task.audios.find(x => x.id === (dlAudio || task.audios[0].id))!;
-                               download(`/api/audios/${a.id}/download?name=${encodeURIComponent(a.name.replace(/\.[^.]+$/, ""))}`); }}>
-              <Icon name="download" /> Download audio</button></span>}
-          {can("hub.push") && (crops.some(c => cropState(c.seg) === "done") || pushJob.running) &&
-            <button title="Upload the reviewed packages to a Hugging Face dataset repo" disabled={pushJob.running} onClick={openPush}><Icon name="upload" /> Push to Hugging Face</button>}
-          <span className="muted">{taskStatus}</span>
-        </div>
+        {(taskStatus || recRunning) && <div className="task-status" role="status"><span>{taskStatus}</span>
+          {recRunning && <button className="sec small" onClick={() => { recStop.current.stop = true; setTaskStatus("Stopping after this segment…"); }}><Icon name="stop" /> Stop</button>}</div>}
         {pushJob.visible && pushJob.job && <JobBox job={pushJob.job} stopUrl={`/api/tasks/${task.id}/stop`} canStop={acc.manage} />}
 
         <div className="crop-tabs" role="tablist" aria-label="Packages">
@@ -289,53 +268,57 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
                                  onClick={() => { setTab(t); setPage(1); }}>{TAB_LABEL[t]}<span className="n">{crops.filter(c => inTab(c.seg, t) && matches(c)).length}</span></button>)}
         </div>
 
-        <div className="info-box">
-          <span className="info-i"><Icon name="info" /></span>
-          <div>
-            <div className="info-title">Duration Stats</div>
-            <div className="info-stats">
-              <span>Total Duration: <b>{fmtHms(total)}</b><span className="q" title="Length of all segments in this task (skipped ones not counted)"><Icon name="help" /></span></span>
-              <span>Effective Duration: <b>{fmtHms(done)}</b><span className="q" title="Length of the completed packages (every segment has annotation text)"><Icon name="help" /></span></span>
-              <span>Accepted Effective Duration: <b>{fmtHms(passed)}</b><span className="q" title="Completed packages that the reviewer accepted"><Icon name="help" /></span></span>
-            </div>
-          </div>
+        <div className="filter-bar">
+          <div className="search sm"><input type="search" placeholder="Search packages" aria-label="Search packages" value={f.q}
+                                            onChange={e => setFilter("q", e.target.value)} />
+            <button type="button" tabIndex={-1} aria-hidden="true"><Icon name="search" /></button></div>
+          {([["annotator", "All annotators", (c: Pkg) => c.seg.annotator], ["reviewer", "All reviewers", (c: Pkg) => reviewerOf(c.seg)]] as const)
+            .map(([k, all, of]) => [k, all, options(of, f[k])] as const).filter(([k, , l]) => l.length > 1 || f[k]).map(([k, all, l]) => (
+            <select key={k} aria-label={`Filter by ${k}`} value={f[k]} onChange={e => setFilter(k, e.target.value)}>
+              <option value="">{all}</option>{l.map(n => <option key={n} value={n}>{nameOf(n)}{nameOf(n) !== n ? ` (${n})` : ""}</option>)}
+            </select>))}
+          {filtering && <button type="button" className="sec" onClick={() => { setF(NO_FILTER); setPage(1); }}>Clear</button>}
+          <span className="spacer" />
+          <span className="count-note" title="Skipped segments are not counted">{fmtDur(total)} of speech, {fmtDur(done)} completed, {fmtDur(passed)} accepted</span>
         </div>
 
         <div className="table-wrap">
-          <table className="pkg-table">
+          <table className="pkg-table fit">
             <thead><tr>
-              <th>Package Name</th><th>Status</th><th>Annotator</th><th>Reviewer</th>
-              <th>Current Handler</th><th>Last update</th><th>Action</th>
+              <th>Package</th><th>Status</th><th className="opt">Annotator</th><th className="opt">Reviewer</th><th className="opt">Updated</th><th><span className="sr-only">Open</span></th>
             </tr></thead>
             <tbody>
               {shown.map(i => {
-                const c = crops[i], s = c.seg, st = cropLabel(s), n = liveParts(s).length, h = handler(c);
+                const c = crops[i], s = c.seg, st = cropLabel(s), n = liveParts(s).length;
                 return (
-                  <tr key={i}>
-                    <td><a className="open" onClick={() => setCur(i)}>{c.pkg}</a>
-                      <div className="pkg-sub">{fmtT(s.start)} – {fmtT(s.end)} · {(s.end - s.start).toFixed(1)} s{n > 1 ? ` · ${n} segments` : ""}</div></td>
+                  <tr key={i} className="click" onClick={e => { if (!(e.target as Element).closest("button")) setCur(i); }}>
+                    <td><b className="pkg-name">{c.pkg}</b>
+                      <div className="pkg-sub">{fmtDur(s.end - s.start)}{n > 1 ? `, ${n} segments` : ""}</div></td>
                     <td><span className={"st " + st}>{STATUS[st]}</span>
-                      {s.returned && <div className="pkg-sub" title={s.returned.note}><Icon name="alert" /> {s.returned.note.slice(0, 40)}</div>}</td>
-                    <td>{s.annotator ? <span className="who">{nameOf(s.annotator)}</span> : "-"}</td>
-                    <td>{reviewerOf(s) ? <span className="who">{nameOf(reviewerOf(s))}</span> : "-"}</td>
-                    <td>{h || "-"}</td>
-                    <td className="nowrap">{s.updated || "-"}</td>
-                    <td className="nowrap"><a className="open" onClick={() => setCur(i)}>{openLabel(c)}</a>
-                      {can("data.export") && <> · <a className="open" title="Download the audio of this package (WAV)"
-                        onClick={() => downloadPkg(c)}><Icon name="download" /> Audio</a></>}</td>
+                      {s.returned && <div className="pkg-sub pkg-note" lang="km">{s.returned.note}</div>}</td>
+                    <td className="opt">{s.annotator ? nameOf(s.annotator) : <span className="muted">–</span>}</td>
+                    <td className="opt">{reviewerOf(s) ? nameOf(reviewerOf(s)) : <span className="muted">–</span>}</td>
+                    <td className="opt"><When at={s.updated} /></td>
+                    <td><div className="acts end">
+                      {can("data.export") && <button className="icon opt" title="Download the audio" aria-label={`Download the audio of ${c.pkg}`}
+                        onClick={() => downloadPkg(c)}><Icon name="download" /></button>}
+                      <button className="sec small" aria-label={`${openLabel(c)} ${c.pkg}`} onClick={() => setCur(i)}>{openLabel(c)}</button></div></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          {!list.length && <div className="pkg-empty"><div className="pkg-empty-icon"><Icon name="inbox" className="xl" /></div>
-            {filtering ? `No package in ${TAB_LABEL[tab]} matches these filters.` : `No package in ${TAB_LABEL[tab]}.`}</div>}
+          {!list.length && <div className="pkg-empty">
+            {filtering ? "No package matches. Clear the search to see all of them."
+              : { todo: "Nothing to annotate. Every package is completed.", review: "Nothing to review yet. Packages come here when an annotator completes them.",
+                  done: "Nothing is accepted yet." }[tab]}</div>}
         </div>
         {list.length > 0 && <Pager page={pg} pages={pages} onPage={setPage} perPage={per} perOptions={[10, 20, 50, 100]}
                                    onPer={n => { setPer(n); setPage(1); }}
                                    label={`${(pg - 1) * per + 1}–${(pg - 1) * per + shown.length} of ${list.length}`} />}
       </div>
 
+      {picking && <PickAudio audios={task.audios} onClose={() => setPicking(false)} />}
       {members && <MembersDialog title={`Members of “${task.name}”`} current={task.members as any}
         text="Annotators and reviewers see only the tasks they are members of. Managers see every task."
         groups={[{ key: "annotator", label: "Annotators", roles: ["annotator", "manager", "admin"] },
@@ -365,5 +348,28 @@ function TaskView({ store, can, nameOf, reload }: { store: TaskStore; can: (p: s
         </HubPushDialog>
       )}
     </section>
+  );
+}
+
+/** Download the whole of one audio of the task as WAV. */
+function PickAudio({ audios, onClose }: { audios: Task["audios"]; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [id, setId] = useState(audios[0].id);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const get = () => {
+    const a = audios.find(x => x.id === id)!;
+    download(`/api/audios/${a.id}/download?name=${encodeURIComponent(a.name.replace(/\.[^.]+$/, ""))}`);
+    onClose();
+  };
+  return (
+    <dialog className="confirm" ref={ref} onClose={onClose}>
+      <h3>Download one audio</h3>
+      <label className="fld"><span>Audio</span>
+        <select value={id} onChange={e => setId(e.target.value)}>{audios.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+      <div className="confirm-actions">
+        <button type="button" className="sec" onClick={onClose}>Cancel</button>
+        <button type="button" onClick={get}><Icon name="download" /> Download</button>
+      </div>
+    </dialog>
   );
 }

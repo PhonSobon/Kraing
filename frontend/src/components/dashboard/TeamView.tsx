@@ -83,11 +83,11 @@ export function TeamView({ refresh }: { refresh: number }) {
         <Kpi icon="clock" label="Hours annotated" value={dur(t.done_seconds, "0h")}
              sub={`${dur(t.accepted_seconds, "0h")} accepted`} />
         <Kpi icon="check" label="Packages done" value={t.done}
-             sub={`${t.in_progress} in progress · ${t.accepted} accepted`} />
+             sub={`${t.in_progress} in progress, ${t.accepted} accepted`} />
         <Kpi icon="alert" label="Returned (errors)" value={t.returned} tone={t.returned ? "err" : ""}
              sub={t.done ? `${pct(t.returned, t.done)}% of packages done` : "no package done yet"} />
         <Kpi icon="database" label="Clips cleaned" value={t.clips_accepted + t.clips_rejected} tone="ok"
-             sub={`${t.clips_accepted} accepted · ${t.clips_rejected} rejected · ${dur(t.clips_seconds, "0h")}`} />
+             sub={`${t.clips_accepted} accepted, ${t.clips_rejected} rejected, ${dur(t.clips_seconds, "0h")}`} />
       </div>
 
       <div className="panel dash-panel">

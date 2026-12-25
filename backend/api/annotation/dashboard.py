@@ -23,7 +23,7 @@ from ..cleaning.datasets import clip_seconds
 from ..core import db
 from ..core.db import Audio, Dataset, Task, User
 from ..core.storage import now
-from . import review, tasks
+from . import audios, review, tasks
 
 STALE_DAYS = 3
 FMT = "%Y-%m-%d %H:%M:%S"
@@ -57,7 +57,7 @@ def overview(days=14):
 
     with db.transaction() as s:
         task_rows = [tasks._dict(r) for r in s.scalars(select(Task).order_by(Task.created.desc()))]
-        audio_rows = s.execute(select(Audio.task_id, Audio.duration, Audio.segments, Audio.updated)
+        audio_rows = s.execute(select(Audio.task_id, Audio.duration, Audio.segments, Audio.updated, Audio.chunk_seconds)
                                .where(Audio.task_id.is_not(None))).all()
         users = [(u.username, u.name, u.role, bool(u.active)) for u in s.scalars(select(User))]
         dataset_rows = s.execute(select(Dataset.id, Dataset.meta, Dataset.items)).all()
@@ -67,14 +67,15 @@ def overview(days=14):
     quality = {"reviewed_packages": 0, "first_pass": 0, "accepted": 0, "returned": 0, "reviews": 0}
     oldest = {"inspecting": None}
 
-    for task_id, duration, segments, updated in audio_rows:
+    for task_id, duration, segments, updated, chunk in audio_rows:
         r = per.get(task_id)
         if r is None:
             continue
         r["audio_seconds"] += duration or 0
         if updated and updated > r["last_save"]:
             r["last_save"] = updated
-        for crop in segments or []:
+        # audio nobody opened yet has no saved packages: count the ones it will have, as on the task page
+        for crop in segments or audios.propose_segments(duration, chunk):
             if not isinstance(crop, dict):
                 continue
             st = review.stage(crop)

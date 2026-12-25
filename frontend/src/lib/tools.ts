@@ -3,6 +3,8 @@
 import LIST from "../../public/tools.json";
 import type { IconName } from "@/components/icon-sprite";
 import { getJson } from "./api";
+import { count } from "./format";
+import type { TaskSummary } from "./types";
 
 export interface Feature {
   href: string; label: string; text: string; icon: IconName;
@@ -12,6 +14,9 @@ export interface Feature {
   external?: boolean;
 }
 
+/** work that waits for this person: a link straight to it */
+export interface Next { href: string; name: string; text: string }
+
 export interface Tool {
   id: string; name: string; icon: IconName;
   /** Khmer name */
@@ -19,20 +24,28 @@ export interface Tool {
   perm?: string;
   features: Feature[];
   /** one line about the work that waits, and numbers to show beside features (by href) */
-  state?: () => Promise<{ text: string; counts?: Record<string, number> }>;
+  state?: (role: string) => Promise<{ text: string; counts?: Record<string, number>; next?: Next[] }>;
 }
 
-const n = (x: number, one: string) => `${x.toLocaleString("en-US")} ${one}${x === 1 ? "" : "s"}`;
+
 const HW = "/handwriting";
 
 const STATE: Record<string, Tool["state"]> = {
-  speech: async () => {
-    const { tasks } = await getJson<{ tasks: unknown[] }>("/api/tasks");
-    return { text: tasks.length ? n(tasks.length, "task") : "No tasks yet", counts: { "/tasks": tasks.length } };
+  speech: async role => {
+    const { tasks } = await getJson<{ tasks: TaskSummary[] }>("/api/tasks");
+    const all = { counts: { "/tasks": tasks.length }, text: tasks.length ? count(tasks.length, "task") : "No tasks yet" };
+    if (role !== "annotator" && role !== "inspector") return all;
+    const waits = (t: TaskSummary) => role === "inspector" ? t.stages.inspecting : t.stages.annotating + t.stages.returned;
+    const what = role === "inspector" ? "to review" : "to annotate";
+    const mine = tasks.filter(t => !t.can_claim && waits(t) > 0), sum = mine.reduce((a, t) => a + waits(t), 0);
+    const next = mine.slice(0, 3).map(t => ({ href: `/tasks/${t.id}`, name: t.name,
+      text: `${count(waits(t), "package")} ${what}` + (role === "annotator" && t.stages.returned ? `, ${t.stages.returned} returned to you` : "") }));
+    const pull = tasks.filter(t => t.can_claim).length;
+    return { ...all, next, text: sum ? `${count(sum, "package")} ${what}` : pull ? `${count(pull, "task")} to pull` : tasks.length ? "Nothing waits for you" : all.text };
   },
   handwriting: async () => {
     const { counts: c } = await getJson<{ counts: Record<string, number> }>(`${HW}/api/images`);
-    return { text: `${n(c.auto, "page")} to review`,
+    return { text: `${count(c.auto, "page")} to review`,
              counts: { [`${HW}?show=auto`]: c.auto, [`${HW}?show=reviewed`]: c.reviewed, [`${HW}?open=draft`]: c.todo + c.error } };
   },
 };

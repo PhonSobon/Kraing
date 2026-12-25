@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Pager } from "@/components/Pager";
+import { When } from "@/components/When";
 import { useNotify } from "@/components/notify";
 import { useCrumbs, useSession } from "@/components/session";
 import { api, del, getJson } from "@/lib/api";
-import { fmtDur } from "@/lib/format";
+import { count, fmtDur } from "@/lib/format";
 import type { TaskSummary } from "@/lib/types";
 
 const PER_PAGE = 12;
@@ -50,7 +51,7 @@ export default function TasksPage() {
     setPulling(t.id);
     try { await api(`/api/tasks/${t.id}/pull`); }
     catch (e: any) { setPulling(""); load(); return notify("Cannot pull: " + e.message, "error"); }
-    notify(`You pulled “${t.name}” — it is in your tasks now.`, "success");
+    notify(`You pulled “${t.name}”. It is in your tasks now.`, "success");
     router.push(`/tasks/${t.id}`);
   };
 
@@ -79,37 +80,29 @@ export default function TasksPage() {
     <section>
       <div className="panel headcard">
         <h2>Tasks</h2>
-        <p>Each task is a batch of audio pushed from Upload &amp; Crop. Annotators complete its packages and reviewers
-          accept them or return them with a note.</p>
       </div>
       {open.length > 0 && (
         <div className="panel">
-          <div className="toolbar"><b className="sec-title"><Icon name="inbox" /> Available to pull ({open.length})</b>
-            <span className="muted">Datasets your manager pushed to you — pull one to start annotating it.</span></div>
+          <div className="toolbar"><b className="sec-title">Available to pull</b>
+            <span className="muted">Pull a task to start annotating it.</span></div>
           <div className="cards">
             {open.map(t => (
               <div className="task-card claim-card" key={t.id}>
-                <div className="tc-tags">
-                  <span className="tag">{t.audio_count} audio</span><span className="tag">{fmtDur(t.duration)}</span><span className="tag">{t.count} packages</span></div>
                 <div className="tc-body">
                   <h3>{t.name}</h3>
-                  <div className="tc-desc">Created {t.created}{t.created_by ? ` by ${t.created_by}` : ""}</div>
-                  <div className="stats">
-                    <span className="pill">To annotate {t.stages.annotating + t.stages.returned}</span>
-                    <span className="pill">To review {t.stages.inspecting}</span>
-                  </div>
+                  <div className="tc-desc">{count(t.count, "package")}, {fmtDur(t.duration)}{t.created_by ? `, from ${nameOf(t.created_by)}` : ""}</div>
                   <button className="claim-btn" disabled={!!pulling} onClick={() => pull(t)}>
-                    <Icon name={pulling === t.id ? "loader" : "download"} className={pulling === t.id ? "spin" : ""} /> Pull dataset</button>
+                    <Icon name={pulling === t.id ? "loader" : "download"} className={pulling === t.id ? "spin" : ""} /> Pull task</button>
                 </div>
               </div>
             ))}
           </div>
         </div>
       )}
-      <div className="panel">
+      <div>
         <div className="toolbar">
           <div className="search">
-            <input type="search" placeholder="Search task name or ID" aria-label="Search tasks" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} />
+            <input type="search" placeholder="Search tasks" aria-label="Search tasks" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} />
             <button type="button" tabIndex={-1} aria-hidden="true"><Icon name="search" /></button>
           </div>
           <select aria-label="Show" value={show} onChange={e => { setShow(e.target.value); setPage(1); }}>
@@ -118,7 +111,7 @@ export default function TasksPage() {
           </select>
           {(q || show) && <button type="button" className="sec" onClick={() => { setQ(""); setShow(""); setPage(1); }}>Clear</button>}
           <span className="spacer" />
-          <span className="count-note">{list.length === mine.length ? `${list.length} tasks` : `${list.length} of ${mine.length} tasks`}</span>
+          <span className="count-note">{list.length === mine.length ? count(list.length, "task") : `${list.length} of ${count(mine.length, "task")}`}</span>
           {can("audio.upload") && <button onClick={() => router.push("/upload")}><Icon name="plus" /> New task</button>}
         </div>
         <div className="cards">
@@ -127,30 +120,28 @@ export default function TasksPage() {
             return (
               <div className="task-card" key={t.id} tabIndex={0} onClick={() => router.push(`/tasks/${t.id}`)}
                    onKeyDown={e => { if (e.key === "Enter") router.push(`/tasks/${t.id}`); }}>
-                <div className="tc-tags">
-                  <span className="tag">{t.audio_count} audio</span><span className="tag">{fmtDur(t.duration)}</span><span className="tag">{t.count} packages</span>
-                  {t.access?.manage && <button className="tc-del" title="Delete this task" aria-label="Delete this task"
-                                              onClick={e => { e.stopPropagation(); remove(t); }}><Icon name="trash" /></button>}</div>
                 <div className="tc-body">
-                  <h3>{t.name}</h3>
-                  <div className="tc-desc">Created {t.created}{t.created_by ? ` by ${t.created_by}` : ""}</div>
-                  <div className="tc-counts"><span>Done <b>{t.done}</b> of {t.done + t.todo}</span><span><b>{pct}%</b></span></div>
+                  <div className="tc-top"><h3>{t.name}</h3>
+                    {t.access?.manage && <button className="tc-del" title="Delete this task" aria-label={`Delete ${t.name}`}
+                                                onClick={e => { e.stopPropagation(); remove(t); }}><Icon name="trash" /></button>}</div>
+                  <div className="tc-desc">{count(t.count, "package")}, {fmtDur(t.duration)}</div>
+                  <div className="tc-counts"><span><b>{t.done}</b> of {t.done + t.todo} annotated</span><span><b>{pct}%</b></span></div>
                   <div className="bar"><div style={{ width: `${pct}%` }} /></div>
                   <div className="stats">
-                    <span className="pill">To review {t.stages.inspecting}</span>
-                    <span className="pill ok">Accepted {t.stages.accepted}</span>
-                    {t.stages.returned > 0 && <span className="pill err">Returned {t.stages.returned}</span>}
+                    {t.stages.returned > 0 && <span className="pill err">{t.stages.returned} returned</span>}
+                    {t.stages.inspecting > 0 && <span className="pill">{t.stages.inspecting} to review</span>}
+                    {t.stages.accepted > 0 && <span className="pill ok">{t.stages.accepted} accepted</span>}
                   </div>
-                  <div className="tc-meta">Last saved {t.updated}</div>
+                  <div className="tc-meta">Saved <When at={t.updated} /></div>
                   {t.access?.manage && (
                     <div className="tc-share" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                       {pullers(t).length > 0
                         ? <span className="pill pulled" title={pullers(t).map(p => `${nameOf(p.username)} pulled it ${p.at}`).join(" · ")}>
                             <Icon name="users" /> Pulled by {pullers(t).map(p => nameOf(p.username)).join(", ")}</span>
-                        : pushedTo(t) && <span className="pill ok"><Icon name="check" /> Pushed — waiting for a pull</span>}
-                      <button className={`small${pushedTo(t) ? " sec" : ""}`} disabled={sharing === t.id || (pushedTo(t) && pullers(t).length > 0)}
+                        : pushedTo(t) && <span className="pill ok"><Icon name="check" /> Waiting for an annotator</span>}
+                      <button className="small sec" disabled={sharing === t.id || (pushedTo(t) && pullers(t).length > 0)}
                               onClick={() => share(t)}
-                              title={pullers(t).length ? "Someone already pulled this task — it cannot be taken back"
+                              title={pullers(t).length ? "Someone already pulled this task, so it cannot be taken back"
                                      : pushedTo(t) ? "Annotators can no longer pull it"
                                      : "Annotators see it under “Available to pull” and pull it themselves"}>
                         <Icon name={sharing === t.id ? "loader" : pushedTo(t) ? "x" : "upload"} className={sharing === t.id ? "spin" : ""} />
@@ -163,9 +154,9 @@ export default function TasksPage() {
         </div>
         {tasks && !list.length && (
           <div className="empty">{error || (q || show ? "No task matches these filters."
-            : can("audio.upload") ? "No tasks yet — make one: upload and cut audio, or load a Hugging Face dataset or a local folder."
-            : open.length ? "No task is assigned to you yet — pull a dataset above, or ask your project manager."
-            : "No task is assigned to you yet — ask your project manager to push a dataset to annotators.")}</div>
+            : can("audio.upload") ? "No tasks yet. Press New task to upload audio."
+            : open.length ? "You have no task yet. Pull one above."
+            : "You have no task yet. Ask your project manager to give you one.")}</div>
         )}
         {list.length > PER_PAGE && <Pager page={cur} pages={pages} onPage={setPage} className="pager"
           label={`${(cur - 1) * PER_PAGE + 1}–${(cur - 1) * PER_PAGE + shown.length} of ${list.length}`} />}

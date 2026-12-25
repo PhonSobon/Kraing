@@ -9,7 +9,7 @@ import { NOT_RUNNING, toolsFor } from "@/lib/tools";
 
 export default function ToolPage() {
   const { id } = useParams<{ id: string }>();
-  const { can } = useSession();
+  const { can, me } = useSession();
   const router = useRouter();
   const tool = toolsFor(can).find(t => t.id === id);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -21,9 +21,9 @@ export default function ToolPage() {
     const t = toolsFor(can).find(x => x.id === id);
     if (!t) { router.replace("/tools"); return; }
     setCounts({}); setProblem("");
-    t.state?.().then(s => { if (on) setCounts(s.counts || {}); }, () => { if (on) setProblem(NOT_RUNNING); });
+    t.state?.(me.role).then(s => { if (on) setCounts(s.counts || {}); }, () => { if (on) setProblem(NOT_RUNNING); });
     return () => { on = false; };
-  }, [id, can, router]);
+  }, [id, can, me.role, router]);
   if (!tool) return null;
 
   return (

@@ -26,9 +26,9 @@ export function cropStage(c: Crop): Stage {
 export type Tab = "todo" | "review" | "done";
 export const TABS: Tab[] = ["todo", "review", "done"];
 export const TAB_OF: Record<Stage, Tab> = { annotating: "todo", returned: "todo", inspecting: "review", accepted: "done", skipped: "done" };
-export const TAB_LABEL: Record<Tab, string> = { todo: "Todo", review: "Review", done: "Done" };
+export const TAB_LABEL: Record<Tab, string> = { todo: "To annotate", review: "To review", done: "Done" };
 export const STATUS: Record<string, string> = {
-  pending: "Pending", running: "Recognizing", error: "Error", review: "To check", done: "Completed", skipped: "Skipped",
+  pending: "No text yet", running: "Recognizing", error: "Recognition failed", review: "Text to check", done: "Completed", skipped: "Skipped",
   returned: "Returned", inspecting: "Waiting for review", accepted: "Accepted",
 };
 export const STAGE_TEXT: Record<Stage, string> = {

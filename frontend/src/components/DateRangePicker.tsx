@@ -76,7 +76,7 @@ export function DateRangePicker({ since, until, onChange, max, label = "Dates", 
     <div className="drp" ref={box}>
       <button type="button" className={`drp-field${since || until ? " set" : ""}`} aria-haspopup="dialog" aria-expanded={open}
               aria-label={`${label}: ${text}`} onClick={toggle}>
-        <Icon name="clock" /><span className="drp-text">{current && current !== "Any time" ? <><b>{current}</b> · {text}</> : text}</span>
+        <Icon name="clock" /><span className="drp-text">{current && current !== "Any time" ? <><b>{current}</b> {text}</> : text}</span>
         <Icon name="chevron-right" className="drp-caret" />
       </button>
       {(since || until) && <button type="button" className="drp-clear" title="Clear the dates" aria-label="Clear the dates"
@@ -110,7 +110,7 @@ export function DateRangePicker({ since, until, onChange, max, label = "Dates", 
               })}
             </div>
             <div className="drp-foot">
-              <span className="muted">{first ? `From ${show(first)} — now click the last day` : "Click the first day, then the last day"}</span>
+              <span className="muted">{first ? `From ${show(first)}. Now click the last day` : "Click the first day, then the last day"}</span>
               <span style={{ flex: 1 }} />
               {first && <button type="button" className="sec small" onClick={() => apply(first, first)}>Only this day</button>}
               <button type="button" className="sec small" onClick={() => { setView(new Date(today.getFullYear(), today.getMonth(), 1)); }}>Go to today</button>

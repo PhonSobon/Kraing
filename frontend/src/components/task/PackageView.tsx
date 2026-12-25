@@ -5,22 +5,23 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { CutEditorPanel } from "@/components/CutEditorPanel";
 import { Icon } from "@/components/Icon";
+import { MoreMenu } from "@/components/MoreMenu";
 import { useNotify } from "@/components/notify";
 import { useSession } from "@/components/session";
 import { api, decodePeaks, download, getJson } from "@/lib/api";
 import type { CutEditor, EditorHooks } from "@/lib/cut-editor";
-import { fmtT, r3 } from "@/lib/format";
+import { fmtDur, fmtT, r3 } from "@/lib/format";
 import { cropState, handTyped, inTab, liveParts, STATUS, syncCrop } from "@/lib/review";
 import type { Pkg, TaskStore } from "@/lib/task-store";
 import type { Seg } from "@/lib/types";
-import { ReviewBar } from "./ReviewBar";
+import { canDecide, ReviewActions, ReviewNote } from "./ReviewBar";
 import { SpecDialog } from "./SpecDialog";
 
 const CHALLENGES = ["Emotional speech", "Fast speech", "Whispering", "Shouting", "Accented speech", "Low volume",
                     "Reverb / echo", "Overlapping speech", "Laughter", "Singing"];
 const DEFAULT_INFO = { language: "Khmer", overlap: "Solo monologue", codeSwitch: "No", challenges: [] as string[] };
-const REQUIRED_INFO: Record<string, string> = { language: "Primary Language", accent: "Accent / Dialect", domain: "Industry Domain",
-                                                style: "Speech Style", overlap: "Speaker Overlap Type", codeSwitch: "Code Switching Present" };
+const REQUIRED_INFO: Record<string, string> = { language: "language", accent: "accent", domain: "topic",
+                                                style: "speaking style", overlap: "number of speakers", codeSwitch: "mixed languages" };
 // what the speech model (kiri-asr) listens for
 export type AsrLang = "km" | "en";
 export const MODEL_HINT = "The first time, the speech model is downloaded from Hugging Face: check the internet connection.";
@@ -42,12 +43,16 @@ const SELECTS: Record<string, string[]> = {
   background: ["None (clean)", "Background instrumental", "Background music with vocals", "Ambient noise", "Crowd / people talking", "Traffic / street", "Other"],
   codeSwitch: ["No", "Yes"],
 };
+// what people read for the values that are stored as codes
+const NICE: Record<string, string> = { EDU_GOV: "Education and government", NEWS_MEDIA: "News and media", HEALTH: "Health", FINANCE: "Finance",
+  AGRICULTURE: "Agriculture", TECHNOLOGY: "Technology", ENTERTAINMENT: "Entertainment", RELIGION: "Religion", DAILY_LIFE: "Daily life", OTHER: "Other",
+  "Solo monologue": "One speaker", "Multi-speaker, no overlap": "Several, one at a time", "Multi-speaker, with overlap": "Several, at the same time" };
 
 export function PackageView({ store, index, position, onStep, onBack, onAllDone }: {
   store: TaskStore; index: number; position: [number, number];
   onStep: (d: number) => void; onBack: () => void; onAllDone: () => void;
 }) {
-  const { can } = useSession();
+  const { can, me } = useSession();
   const { notify, askConfirm } = useNotify();
   const c = store.crops[index];
   const editable = store.editable(c);
@@ -59,6 +64,7 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
   const [lang, setLang] = useState<AsrLang>("km");    // starts with the package's Primary Language
   useEffect(() => { setLang(c.seg.info?.language === "English" ? "en" : "km"); }, [c.seg]);
   const [spec, setSpec] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(true);     // "About the audio": closed when it is already filled in
   const [fontSize, setFontSize] = useState("16px");
   const normTimers = useRef(new Map<Seg, ReturnType<typeof setTimeout>>());
   const ed = editor.current;
@@ -104,7 +110,8 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
         start: rel(p.start), end: rel(p.end), words: p.words && p.words.map(w => ({ ...w, start: rel(w.start), end: rel(w.end) })) })),
         pk.peaks, pk.rate);
       prefillInfo(c);
-      setStatus("Listen, then cut the package where the speaker changes (S at the playhead, or drag across the waveform). Fill in the table and the forms below.");
+      setInfoOpen(Object.keys(REQUIRED_INFO).some(k => !(c.seg.info?.[k] || "").trim()));
+      setStatus("Listen and check the text. Cut where the speaker changes.");
       window.scrollTo(0, 0);
       render();
     })();
@@ -186,15 +193,15 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
 
   const recognizeAll = async () => {
     const todo = segs.filter(s => !s.deleted && !(s.text || "").trim());
-    if (!todo.length) return setStatus("Every segment already has text. Use the Recognize button on a row to recognize it again.");
+    if (!todo.length) return setStatus("Every segment already has text. To recognize one again, use the button in its row.");
     const ses = editor.current?.session;
     for (const [k, s] of todo.entries()) {
       if (editor.current?.session !== ses) return;
       setStatus(`Recognizing segment ${segs.indexOf(s) + 1} (${k + 1} / ${todo.length})…`);
       if (await recognizeSeg(s, false) === "fatal") return notify("Recognition stopped: " + s.error + "\n" + MODEL_HINT, "error");
     }
-    setStatus("Done. Check every segment's text, then fill in the forms below.");
-    notify(`${todo.length} segment(s) recognized. Check the text, then fill in the forms.`, "success");
+    setStatus("Done. Check the text of every segment.");
+    notify(`${todo.length} segment${todo.length === 1 ? "" : "s"} recognized. Check the text.`, "success");
   };
 
   // ---------- complete / skip ----------
@@ -204,18 +211,18 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
       c.seg.completed = false;
       c.seg.inspection = c.seg.acceptance = null;
       store.markDirty(c);
-      return setStatus("Moved back to Todo.");
+      return setStatus("Moved back to the packages to annotate.");
     }
     if (cropState(c.seg) !== "review") return notify("Every segment needs annotation text before the package can be completed.", "warn");
     const miss = missingFields();
-    if (miss.length && !await askConfirm(`Still missing: ${miss.slice(0, 6).join(" · ")}${miss.length > 6 ? ` · +${miss.length - 6} more` : ""}. Complete the package anyway?`,
+    if (miss.length && !await askConfirm(`Still missing: ${missText(6)}. Complete the package anyway?`,
                                          { title: "Complete package", ok: "Complete anyway" })) return;
     c.seg.completed = true;
     if (c.seg.returned) { c.seg.resubmit = c.seg.returned.at; delete c.seg.returned; }
     store.markDirty(c);
     if (!store.crops.some(x => inTab(x.seg, "todo"))) {
       await store.flush();
-      notify("Every package is completed — they wait for review now.", "success");
+      notify("Every package is completed. They wait for review now.", "success");
       return onAllDone();
     }
     onStep(1);
@@ -249,70 +256,51 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
     return miss;
   }
 
-  const st = cropState(c.seg), miss = missingFields();
+  const missText = (n: number) => { const m = missingFields(); return m.slice(0, n).join("; ") + (m.length > n ? `; and ${m.length - n} more` : ""); };
+
+  const st = cropState(c.seg), miss = missingFields(), deciding = canDecide(store, c, me);
+  const filled = ["language", "accent", "domain", "style"].map(k => NICE[info[k]] || info[k]).filter(Boolean).join(", ");
   const segState = (s: Seg) => s.deleted ? "skipped" : s.state === "running" ? "running" : (s.text || "").trim() ? "done" : s.state === "error" ? "error" : "pending";
-  const completeBtn = editable && (
-    <button className={"pkg-complete" + (st === "done" ? " sec" : "")} disabled={c.seg.deleted} onClick={complete}
-            title={st === "done" ? "Move this package back to Todo to work on it again (its review starts over)"
-                                 : "You checked every segment: send this package to review and open the next one"}>
-      {st === "done" ? <><Icon name="restore" />Back to Todo</> : <><Icon name="check" />{c.seg.returned ? "Complete again" : "Complete"}</>}
-    </button>);
 
   return (
     <div className={editable ? "" : "readonly"} id="pkgWorkView">
-      <div className="panel pkg-bar">
-        <div className="pkg-bar-row">
-          <button className="sec back" onClick={() => leave(onBack)}><Icon name="arrow-left" /> Back</button>
-          <button className="sec back" onClick={() => setSpec(true)}><Icon name="file" /> Annotation Specification</button>
-          <span className="pkg-id">Package ID: <b>{c.pkg}</b></span>
-          <span className={"badge " + st}>{STATUS[st]}</span>
-          {can("data.export") && <button className="sec back" title="Download the audio of this package as one WAV file"
-            onClick={() => download(`/api/audios/${c.audio.id}/download?` + new URLSearchParams(
-              { start: String(c.seg.start), end: String(c.seg.end), name: c.pkg.replace(/\.[^.]+$/, "") }))}>
-            <Icon name="download" /> Download audio</button>}
-          <span style={{ flex: 1 }} />
-          <span className="muted">Task ID: {store.task.id}</span>
-          {completeBtn}
-        </div>
-        <div className="pkg-bar-row">
-          <span className="muted">{store.task.name} · {c.audio.name} · Crop {c.no} · {fmtT(c.seg.start)} – {fmtT(c.seg.end)}{editable ? "" : " · read only"}</span>
-          <span style={{ flex: 1 }} />
-          <span className="pkg-nav">
-            <button className="sec small" title="Previous package (Ctrl+Up)" aria-label="Previous package" disabled={position[0] <= 0} onClick={() => leave(() => onStep(-1))}><Icon name="chevron-left" /></button>
-            <span>{position[0] + 1} / {position[1]}</span>
-            <button className="sec small" title="Next package (Ctrl+Down)" aria-label="Next package" disabled={position[0] >= position[1] - 1} onClick={() => leave(() => onStep(1))}><Icon name="chevron-right" /></button>
-          </span>
-        </div>
+      <div className="pkg-bar">
+        <button className="sec back" onClick={() => leave(onBack)}><Icon name="arrow-left" /> Back</button>
+        <h2 className="pkg-id" title={`${c.audio.name}, ${fmtT(c.seg.start)} – ${fmtT(c.seg.end)}`}>{c.pkg}</h2>
+        <span className="muted">{fmtDur(c.seg.end - c.seg.start)}{editable ? "" : ", read only"}</span>
+        {!["review", "done"].includes(st) && <span className={"badge " + st}>{STATUS[st]}</span>}
+        <span style={{ flex: 1 }} />
+        <button className="sec" onClick={() => setSpec(true)}>Writing rules</button>
+        <MoreMenu>
+          {can("data.export") && <button onClick={() => download(`/api/audios/${c.audio.id}/download?` + new URLSearchParams(
+            { start: String(c.seg.start), end: String(c.seg.end), name: c.pkg.replace(/\.[^.]+$/, "") }))}><Icon name="download" /> Download audio</button>}
+          {editable && st === "done" && <button onClick={complete} title="Its review starts over"><Icon name="restore" /> Annotate again</button>}
+          {editable && <button onClick={toggleSkip}>
+            {c.seg.deleted ? <><Icon name="restore" /> Restore package</> : <><Icon name="eye-off" /> Skip package (no speech, noise)</>}</button>}
+          <label className="more-row">Text size
+            <select value={fontSize} onChange={e => { setFontSize(e.target.value); localStorage.setItem("fontSize", e.target.value); }}>
+              {["14px", "16px", "18px", "20px", "24px"].map(f => <option key={f}>{f}</option>)}</select></label>
+        </MoreMenu>
       </div>
 
-      <ReviewBar store={store} pkg={c} onDone={() => { render(); onStep(1); }} flush={async () => { await editor.current?.saveNow().catch(() => {}); await store.flush(); }} />
+      <ReviewNote store={store} pkg={c} />
 
-      <CutEditorPanel title={c.pkg} duration={c.seg.end - c.seg.start} info={`${c.audio.name} · ${fmtT(c.seg.start)} – ${fmtT(c.seg.end)} in the original audio`}
-                      hooks={hooks} status={status} setStatus={setStatus} onReady={e => { editor.current = e; render(); }} />
+      <CutEditorPanel duration={c.seg.end - c.seg.start} hooks={hooks} status={status} setStatus={setStatus}
+                      onReady={e => { editor.current = e; render(); }} />
 
       <div className="panel">
         <div className="seg-head">
-          <b className="sec-title">Dialogue Segments</b>
-          <span className="muted">Please select a segment first, then cut the audio</span>
-          <select title="Text size" aria-label="Text size" value={fontSize} onChange={e => { setFontSize(e.target.value); localStorage.setItem("fontSize", e.target.value); }}>
-            {["14px", "16px", "18px", "20px", "24px"].map(f => <option key={f}>{f}</option>)}
-          </select>
+          <b className="sec-title">Text</b>
           <span style={{ flex: 1 }} />
-          {can("asr.run") && !c.seg.imported && <LangSelect value={lang} disabled={running || !editable} onChange={setLang} />}
-          {can("asr.run") && !c.seg.imported && <button className="sec" disabled={running || c.seg.deleted || !editable} onClick={recognizeAll}
-                                     title="Recognize every segment of this package that has no text yet"><Icon name="recognize" /> Recognize all segments</button>}
-          {editable && <button className="sec" onClick={toggleSkip}
-                               title={c.seg.deleted ? "Put this package back into the export" : "Leave the whole package out of the export (noise, music, no speech…)"}>
-            {c.seg.deleted ? <><Icon name="restore" />Restore package</> : <><Icon name="trash" />Skip package</>}</button>}
+          {can("asr.run") && editable && !c.seg.imported && <>
+            <LangSelect value={lang} disabled={running} onChange={setLang} />
+            <button className="sec" disabled={running || c.seg.deleted} onClick={recognizeAll}
+                    title="Write the text of every segment that has none"><Icon name="recognize" /> Recognize</button></>}
         </div>
         <div className="table-wrap seg-wrap">
           <table className="seg-table">
-            <colgroup><col style={{ width: 80 }} /><col style={{ width: 105 }} /><col style={{ width: 105 }} /><col style={{ width: 90 }} />
-              <col style={{ width: 140 }} /><col /><col /><col style={{ width: 160 }} /></colgroup>
-            <thead><tr>
-              <th className="c">Segment No.</th><th className="c">Start Position</th><th className="c">End Position</th><th className="c">Duration (s)</th>
-              <th className="req">Role</th><th className="req">Annotation Text</th><th className="req">Normalized Text</th><th className="c">Action</th>
-            </tr></thead>
+            <colgroup><col style={{ width: 104 }} /><col style={{ width: 132 }} /><col /><col /><col style={{ width: 166 }} /></colgroup>
+            <thead><tr><th>Segment</th><th>Speaker</th><th>What is said</th><th>Normalized text</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {segs.map((s, k) => {
                 const ss = segState(s);
@@ -320,23 +308,23 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
                   <tr key={s.id} id={"seg-" + s.id} className={ss + (s === sel ? " selected" : "")}
                       onFocus={() => { if (ed && ed.sel !== s) ed.select(s, { seek: true }); }}
                       onMouseDown={e => { if (!(e.target as Element).closest("button, input, textarea")) ed?.select(s, { seek: true }); }}>
-                    <td className="c"><b className="no">{k + 1}</b><span className={"badge " + ss}>{STATUS[ss] || ss}</span></td>
-                    <td className="num">{fmtT(s.start)}</td><td className="num">{fmtT(s.end)}</td><td className="num">{(s.end - s.start).toFixed(3)}</td>
-                    <td><input className="role" list="roles" aria-label="Role" value={s.role} readOnly={!editable}
+                    <td className="seg-no" title={`${fmtT(s.start)} – ${fmtT(s.end)}`}><b>{k + 1}</b> <span className="muted">{fmtDur(s.end - s.start)}</span>
+                      {["running", "error", "skipped"].includes(ss) && <span className={"badge " + ss}>{STATUS[ss]}</span>}</td>
+                    <td className="seg-role"><input className="role" list="roles" aria-label={`Speaker of segment ${k + 1}`} value={s.role} readOnly={!editable}
                                onChange={e => { s.role = e.target.value; dirty(); }} /></td>
-                    <td><AutoText className="ann" placeholder="Annotation text…" value={s.text} readOnly={!editable}
+                    <td><AutoText className="ann" label={`Text of segment ${k + 1}`} placeholder="Write what you hear" value={s.text} readOnly={!editable}
                                   onChange={v => { s.text = v; if (!s.normEdited) scheduleNorm(s); dirty(); }} />
                       <div className="errmsg">{s.error}</div></td>
-                    <td><AutoText className="norm" placeholder="Normalized text…" value={s.norm} readOnly={!editable}
+                    <td><AutoText className="norm" label={`Normalized text of segment ${k + 1}`} placeholder="Filled in from the text" value={s.norm} readOnly={!editable}
                                   onChange={v => { s.norm = v; s.normEdited = !!v.trim(); dirty(); }} />
-                      {s.normEdited && editable && <button className="link reauto" title="Make it again from the annotation text"
-                                                           onClick={() => { s.normEdited = false; scheduleNorm(s, 0); render(); }}><Icon name="restore" /> Auto-normalize</button>}</td>
-                    <td><div className="acts">
-                      <button className="icon" title="Play this segment" aria-label="Play this segment" onClick={() => { ed?.select(s); ed?.playFrom(s.start, s.end); }}><Icon name="play" /></button>
-                      {can("asr.run") && editable && !c.seg.imported && <button className="icon" title="Recognize this segment" aria-label="Recognize this segment"
+                      {s.normEdited && editable && <button className="link reauto" title="Make it again from the text"
+                                                           onClick={() => { s.normEdited = false; scheduleNorm(s, 0); render(); }}><Icon name="restore" /> Fill in again</button>}</td>
+                    <td className="seg-acts"><div className="acts">
+                      <button className="icon" title="Play this segment" aria-label={`Play segment ${k + 1}`} onClick={() => { ed?.select(s); ed?.playFrom(s.start, s.end); }}><Icon name="play" /></button>
+                      {can("asr.run") && editable && !c.seg.imported && <button className="icon" title="Recognize this segment" aria-label={`Recognize segment ${k + 1}`}
                                                              disabled={s.deleted || s.state === "running"} onClick={() => recognizeSeg(s, true)}><Icon name="recognize" /></button>}
                       {editable && <button className="icon" title="Cut this segment: then click the waveform where to cut it"
-                                           aria-label="Cut this segment" disabled={s.deleted}
+                                           aria-label={`Cut segment ${k + 1}`} disabled={s.deleted}
                                            onClick={() => {
                                              if (!ed) return;
                                              ed.select(s);
@@ -345,7 +333,7 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
                                              document.querySelector(".wavepanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                                            }}><Icon name="scissors" /></button>}
                       {editable && <button className="icon" title={s.deleted ? "Restore this segment" : "Leave this segment out of the export (can be restored)"}
-                                           aria-label={s.deleted ? "Restore this segment" : "Leave this segment out"} onClick={() => ed?.toggleDelete(s)}>
+                                           aria-label={`${s.deleted ? "Restore" : "Leave out"} segment ${k + 1}`} onClick={() => ed?.toggleDelete(s)}>
                         <Icon name={s.deleted ? "restore" : "trash"} /></button>}
                     </div></td>
                   </tr>
@@ -357,59 +345,56 @@ export function PackageView({ store, index, position, onStep, onBack, onAllDone 
       </div>
 
       <div className="panel">
-        <b className="sec-title">Role Information</b>
-        <span className="muted">{sel ? `for segment ${segs.indexOf(sel) + 1}` + (role ? ` — everyone with the role “${role}” in this package` : "") : ""}</span>
-        <div className="form-grid role-grid">
-          <label className="fld"><span className="req">Role</span>
-            <input list="roles" aria-label="Role of the selected segment" value={sel?.role || ""} readOnly={!editable}
-                   onChange={e => { if (sel) { sel.role = e.target.value; dirty(); } }} /></label>
-          <label className="fld"><span className="req">Age Group</span>
+        <b className="sec-title">{role ? `About ${role}` : "About the speaker"}</b>
+        {role ? <div className="form-grid role-grid">
+          <label className="fld"><span className="req">Age group</span>
             <select value={sp.age || ""} disabled={!editable} onChange={e => setSpeaker("age", e.target.value)}>
-              <option value="">Select…</option>{["Under 18", "18-35", "36-50", "51-65", "Over 65"].map(o => <option key={o}>{o}</option>)}</select></label>
-          <div className="fld"><span className="req">Gender</span>
+              <option value="">Choose</option>{["Under 18", "18-35", "36-50", "51-65", "Over 65"].map(o => <option key={o}>{o}</option>)}</select></label>
+          <fieldset className="fld"><legend className="req">Gender</legend>
             <div className="radios">{["Male", "Female"].map(v => <label key={v}><input type="radio" name="riGender" checked={sp.gender === v} disabled={!editable}
-                                                                                       onChange={() => setSpeaker("gender", v)} /> {v}</label>)}</div></div>
-          <div className="fld"><span className="req">Native Speaker</span>
+                                                                                       onChange={() => setSpeaker("gender", v)} /> {v}</label>)}</div></fieldset>
+          <fieldset className="fld"><legend className="req">Native speaker</legend>
             <div className="radios">{["Yes", "No"].map(v => <label key={v}><input type="radio" name="riNative" checked={sp.native === v} disabled={!editable}
-                                                                                  onChange={() => setSpeaker("native", v)} /> {v}</label>)}</div></div>
-        </div>
+                                                                                  onChange={() => setSpeaker("native", v)} /> {v}</label>)}</div></fieldset>
+        </div> : <p className="muted">Write who is speaking in the Speaker column first.</p>}
       </div>
 
-      <div className="panel">
-        <b className="sec-title">Overall Audio Information</b>
-        <span className="muted">Please confirm or modify based on the audio content</span>
+      <details className="panel fold" open={infoOpen} onToggle={e => setInfoOpen(e.currentTarget.open)}>
+        <summary><b>About the audio</b>{!infoOpen && <span className="muted">{filled}</span>}</summary>
         <div className="form-grid">
-          <InfoSelect k="language" label="Primary Language" req info={info} set={setInfo} disabled={!editable} />
-          <label className="fld"><span className="req">Accent / Dialect</span>
-            <input placeholder="e.g. Phnom Penh" value={info.accent || ""} readOnly={!editable} onChange={e => setInfo("accent", e.target.value)} /></label>
-          <InfoSelect k="domain" label="Industry Domain" req info={info} set={setInfo} disabled={!editable} />
-          <label className="fld"><span>Sub Domain</span><input value={info.subdomain || ""} readOnly={!editable} onChange={e => setInfo("subdomain", e.target.value)} /></label>
-          <InfoSelect k="style" label="Speech Style" req info={info} set={setInfo} disabled={!editable} />
-          <InfoSelect k="overlap" label="Speaker Overlap Type" req info={info} set={setInfo} disabled={!editable} />
-        </div>
-        <div className="sub-title">Audio Environment and Quality</div>
-        <div className="form-grid"><InfoSelect k="background" label="Background Sound Type" info={info} set={setInfo} disabled={!editable} /></div>
-        <div className="sub-title">Special Attributes</div>
-        <div className="form-grid">
-          <div className="fld"><span>Special Challenges</span>
+          <InfoSelect k="language" label="Language" req info={info} set={setInfo} disabled={!editable} />
+          <label className="fld"><span className="req">Accent</span>
+            <input placeholder="Phnom Penh" value={info.accent || ""} readOnly={!editable} onChange={e => setInfo("accent", e.target.value)} /></label>
+          <InfoSelect k="domain" label="Topic" req info={info} set={setInfo} disabled={!editable} />
+          <label className="fld"><span>Topic in detail</span><input value={info.subdomain || ""} readOnly={!editable} onChange={e => setInfo("subdomain", e.target.value)} /></label>
+          <InfoSelect k="style" label="Speaking style" req info={info} set={setInfo} disabled={!editable} />
+          <InfoSelect k="overlap" label="Number of speakers" req info={info} set={setInfo} disabled={!editable} />
+          <InfoSelect k="background" label="Background sound" info={info} set={setInfo} disabled={!editable} />
+          <InfoSelect k="codeSwitch" label="Languages are mixed" req info={info} set={setInfo} disabled={!editable} />
+          <fieldset className="fld wide"><legend>What makes it hard to hear</legend>
             <div className="chips">{CHALLENGES.map(ch => {
               const on = (info.challenges || []).includes(ch);
-              return <button key={ch} type="button" className={"chip" + (on ? " on" : "")} disabled={!editable}
+              return <button key={ch} type="button" className={"chip" + (on ? " on" : "")} aria-pressed={on} disabled={!editable}
                              onClick={() => setInfo("challenges", on ? info.challenges.filter((x: string) => x !== ch) : [...(info.challenges || []), ch])}>{ch}</button>;
-            })}</div></div>
-          <InfoSelect k="codeSwitch" label="Code Switching Present" req info={info} set={setInfo} disabled={!editable} />
+            })}</div></fieldset>
         </div>
-      </div>
+      </details>
 
       <div className="panel pkg-foot">
-        <span className={"muted" + (miss.length && !c.seg.deleted ? " errmsg" : "")}>
-          {c.seg.deleted ? <><Icon name="info" />This package is skipped — it is left out of the export.</>
-            : miss.length ? <><Icon name="alert" />{`Missing: ${miss.slice(0, 6).join(" · ")}${miss.length > 6 ? ` · +${miss.length - 6} more` : ""}`}</>
-            : <><Icon name="check-circle" />All required fields are filled.</>}
+        <span className="pkg-nav">
+          <button className="icon" title="Previous package (Ctrl+Up)" aria-label="Previous package" disabled={position[0] <= 0} onClick={() => leave(() => onStep(-1))}><Icon name="chevron-left" /></button>
+          <span>{position[0] + 1} of {position[1]}</span>
+          <button className="icon" title="Next package (Ctrl+Down)" aria-label="Next package" disabled={position[0] >= position[1] - 1} onClick={() => leave(() => onStep(1))}><Icon name="chevron-right" /></button>
         </span>
-        <span style={{ flex: 1 }} />
-        <button className="sec" onClick={() => leave(() => onStep(1))}>Next package <Icon name="arrow-right" /></button>
-        {completeBtn}
+        <span className="pkg-need muted" title={miss.length ? miss.join("; ") : undefined}>
+          {c.seg.deleted ? "Skipped: this package is left out of the export."
+            : !editable ? "" : miss.length ? `Still needed: ${missText(2)}` : st === "review" ? "Everything is filled in." : ""}
+        </span>
+        {deciding ? <ReviewActions store={store} pkg={c} onDone={() => { render(); onStep(1); }}
+                                   flush={async () => { await editor.current?.saveNow().catch(() => {}); await store.flush(); }} />
+          : editable && c.seg.deleted ? <button onClick={toggleSkip}><Icon name="restore" /> Restore package</button>
+          : editable && st !== "done" && <button className="pkg-complete" onClick={complete} title="Send this package to review and open the next one">
+              <Icon name="check" /> {c.seg.returned ? "Complete again" : "Complete"}</button>}
       </div>
 
       <datalist id="roles">{ROLES.map(r => <option key={r} value={r} />)}</datalist>
@@ -422,15 +407,15 @@ function InfoSelect({ k, label, req, info, set, disabled }: { k: string; label: 
   return (
     <label className="fld"><span className={req ? "req" : ""}>{label}</span>
       <select value={info[k] || ""} disabled={disabled} onChange={e => set(k, e.target.value)}>
-        <option value="">Select…</option>{SELECTS[k].map(o => <option key={o}>{o}</option>)}
+        <option value="">Choose</option>{SELECTS[k].map(o => <option key={o} value={o}>{NICE[o] || o}</option>)}
       </select></label>
   );
 }
 
 /** A textarea that grows with its text. */
-function AutoText({ value, onChange, className, placeholder, readOnly }: { value: string; onChange: (v: string) => void; className: string; placeholder: string; readOnly: boolean }) {
+function AutoText({ value, onChange, className, label, placeholder, readOnly }: { value: string; label: string; onChange: (v: string) => void; className: string; placeholder: string; readOnly: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { const t = ref.current; if (t) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; } }, [value]);
-  return <textarea ref={ref} rows={1} className={className} placeholder={placeholder} value={value || ""} readOnly={readOnly}
+  return <textarea ref={ref} rows={1} lang="km" aria-label={label} className={className} placeholder={placeholder} value={value || ""} readOnly={readOnly}
                    onChange={e => onChange(e.target.value)} />;
 }

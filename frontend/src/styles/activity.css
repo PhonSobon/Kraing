@@ -1,17 +1,13 @@
 /* Administrator dashboards (Activity & Status, Work Dashboard): stat cards, filter rows, tables, role marks */
-.act-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:12px; margin-bottom:20px; }
-.act-card { height:auto; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; align-items:center; gap:4px 10px;
+.act-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:10px; margin-bottom:16px; }
+.act-card { height:auto; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:2px;
             background:var(--card); color:var(--text); font-weight:400; border:1px solid var(--border); border-radius:var(--r-lg);
-            padding:16px; text-align:left; box-shadow:var(--shadow); white-space:normal; }
+            padding:12px 14px; text-align:left; white-space:normal; }
 .act-card:hover:not(:disabled) { background:var(--card); border-color:var(--primary-line); }
 .act-card:disabled { opacity:1; cursor:default; }
-.act-card .i { grid-row:span 2; width:36px; height:36px; padding:8px; border-radius:var(--r); background:var(--hover); color:var(--muted); }
 .act-card b { font-size:var(--fs-2xl); font-weight:600; line-height:1.15; font-variant-numeric:tabular-nums; }
 .act-card span { font-size:var(--fs-xs); color:var(--muted); }
-.act-card.ok .i { background:var(--ok-soft); color:var(--ok); }
-.act-card.warn .i { background:var(--run-soft); color:var(--run); }
 .act-card.warn b { color:var(--run-text); }
-.act-card.err .i { background:var(--err-soft); color:var(--err); }
 .act-card.err b { color:var(--err); }
 .act-card.on { border-color:var(--primary); box-shadow:0 0 0 3px rgba(29,107,91,.15); }
 
@@ -37,6 +33,8 @@
 .role-pill.r-admin::before { background:#b3261e; } .role-pill.r-manager::before { background:#1d6b5b; }
 .role-pill.r-annotator::before { background:#5fb39b; } .role-pill.r-inspector::before { background:#5b6b65; }
 .role-pill.r-acceptor::before { background:#164e42; }
+
+.act-log-title { margin-bottom:12px; }
 
 /* Work Dashboard */
 .work-table { min-width:1150px; }

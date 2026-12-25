@@ -7,8 +7,16 @@ import { fmtDur } from "@/lib/format";
 import { Icon } from "./Icon";
 import { useSession } from "./session";
 
+const HELP = [
+  ["Play or pause", "Space"], ["Cut where you click", "C", "click"], ["Cut at the playhead", "S"], ["Stop cutting", "Esc"],
+  ["Make a segment of one part", "Drag"], ["Move a cut", "Drag a dark line"], ["Join two segments", "Double-click a line"],
+  ["Leave out or restore a segment", "Del"], ["Move 0.1 s (with Shift 1 s)", "Left", "Right"], ["Other segment", "Up", "Down"],
+  ["Zoom", "Ctrl", "wheel"], ["Undo", "Ctrl", "Z"],
+];
+
 export function CutEditorPanel({ title, duration, info, hooks, onReady, status, setStatus, hidden }: {
-  title: string; duration: number; info: ReactNode; hidden?: boolean;
+  /** no title = the page already shows it */
+  title?: string; duration: number; info?: ReactNode; hidden?: boolean;
   hooks: React.RefObject<Partial<EditorHooks>>;
   onReady: (ed: CutEditor | null) => void;
   status: string; setStatus: (t: string) => void;
@@ -22,6 +30,7 @@ export function CutEditorPanel({ title, duration, info, hooks, onReady, status, 
   const [undo, setUndo] = useState([false, false]);
   const [gainOut, setGainOut] = useState(1);
   const [cutting, setCutting] = useState(false);
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     const editor = new CutEditor(
@@ -46,11 +55,11 @@ export function CutEditorPanel({ title, duration, info, hooks, onReady, status, 
   return (
     <div hidden={hidden}>
       <div className="panel wavepanel">
-        <div className="wave-head">
+        {title && <div className="wave-head">
           <b>{title}</b>
           <span className="pill dur"><Icon name="clock" />{fmtDur(duration)}</span>
           <span className="muted">{info}</span>
-        </div>
+        </div>}
         <div className={`wavebox${cutting ? " cutting" : ""}`} ref={box}><canvas ref={canvas} /></div>
         <div className="hbar" ref={hbar}><div ref={spacer} /></div>
         <div className="controls">
@@ -63,23 +72,24 @@ export function CutEditorPanel({ title, duration, info, hooks, onReady, status, 
           <button className="icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!undo[1]} onClick={() => ed?.redo()}><Icon name="redo" /></button>
           <button className={`small cut-tool${cutting ? " on" : ""}`} aria-pressed={cutting}
                   title={cutting ? "Cut tool is on: click the waveform where to cut (C or Esc to stop)" : "Cut tool: then click the waveform where to cut (C)"}
-                  onClick={() => ed?.setCutMode()}><Icon name="scissors" /> {cutting ? "Cutting — click the waveform" : "Cut"}</button>
+                  onClick={() => ed?.setCutMode()}><Icon name="scissors" /> {cutting ? "Click where to cut" : "Cut"}</button>
           <span className="sep" />
-          <label>Speed:{" "}
+          <label>Speed
             <select ref={speed} defaultValue="1">
               {["0.5", "0.75", "1", "1.25", "1.5", "2"].map(v => <option key={v} value={v}>{v}x</option>)}
             </select>
           </label>
-          <label>Timeline zoom: <input type="range" ref={zoom} min="0" max="100" defaultValue="0" /></label>
-          <label>Waveform height: <input type="range" ref={gain} min="0.5" max="6" step="0.25" defaultValue="1"
-                                         onInput={e => setGainOut(+(e.target as HTMLInputElement).value)} /><output>{gainOut}x</output></label>
+          <label>Zoom <input type="range" ref={zoom} min="0" max="100" defaultValue="0" /></label>
+          <label title={`Height of the waveform: ${gainOut}x`}>Height <input type="range" ref={gain} min="0.5" max="6" step="0.25" defaultValue="1"
+                                         onInput={e => setGainOut(+(e.target as HTMLInputElement).value)} /></label>
         </div>
-        <div className="status">{status}</div>
-        <div className="hint"><b>Cut: press Cut (or <kbd>C</kbd>), then click the waveform where to cut</b> — no need to play first ·
-          click = select segment &amp; move playhead · drag across the waveform = crop that range into its own segment ·
-          drag a dark line to move a boundary (snaps to word gaps, Alt = free) · double-click a line to merge ·
-          <kbd>Space</kbd> play/pause · <kbd>S</kbd> cut at the playhead · <kbd>Esc</kbd> stop cutting · <kbd>Del</kbd> delete / restore segment · <kbd>Left</kbd> <kbd>Right</kbd> 0.1 s (Shift 1 s) ·
-          <kbd>Up</kbd> <kbd>Down</kbd> segment · <kbd>Ctrl</kbd>+wheel zoom · zoomed in: mouse wheel over the waveform scrolls left / right</div>
+        <div className="wave-foot">
+          <div className="status" role="status">{status}</div>
+          <button type="button" className="link" aria-expanded={help} onClick={() => setHelp(h => !h)}>{help ? "Hide help" : "How to cut"}</button>
+        </div>
+        {help && <dl className="keys">
+          {HELP.map(([what, ...keys]) => <div key={what}><dt>{keys.map(k => <kbd key={k}>{k}</kbd>)}</dt><dd>{what}</dd></div>)}
+        </dl>}
       </div>
     </div>
   );

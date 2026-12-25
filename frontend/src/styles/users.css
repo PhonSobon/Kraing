@@ -16,10 +16,8 @@ dialog.confirm .fld input { width:100%; }
 .mem-group label .muted { margin-left:auto; font-size:var(--fs-xs); }
 .mem-claim p { margin:2px 0 4px; font-size:var(--fs-xs); }
 
-.user-form { align-items:end; }
 .user-table tr.inactive td { color:var(--muted); }
 .user-table td { vertical-align:middle; }
-.user-table .u-no { width:48px; text-align:center; color:var(--muted); font-variant-numeric:tabular-nums; }
 .u-name { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
 .u-name .pill { font-size:var(--fs-xs); }
 .u-avatar { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:none;
@@ -33,11 +31,6 @@ dialog.confirm .fld input { width:100%; }
 .u-fullname:hover { border-color:var(--border); }
 .u-fullname:focus { border-color:var(--primary); background:var(--card); }
 .user-table tr.inactive .u-avatar { opacity:.5; }
-.user-table .u-acts-h { text-align:center; }
-.u-acts { justify-content:center; }
-.u-acts .icon-link { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:var(--r-sm); color:var(--text-2); }
-.u-acts .icon-link:hover { background:var(--hover); color:var(--text); }
-.u-acts .u-del:hover:not(:disabled) { color:var(--err); }
 .users-roles { margin-top:12px; }
 .me-role .role-mark { display:inline-block; width:8px; height:8px; margin:0 4px 0 0; vertical-align:1px; }
 .act-table td:first-child b { white-space:nowrap; }
@@ -49,5 +42,4 @@ dialog.confirm .fld input { width:100%; }
 .pw-rules li.ok { color:var(--ok); }
 .pw-rules li.ok .i { color:var(--ok); }
 dialog.confirm .pw-rules { margin-top:8px; }
-.panel .user-form + .pw-rules { margin-top:10px; max-width:520px; }
 .auth-card .pw-rules { grid-template-columns:1fr; }

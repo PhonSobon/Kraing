@@ -85,7 +85,7 @@ button.link:hover:not(:disabled) { background:none; text-decoration:underline; }
 .icon { width:var(--h); height:var(--h); padding:0; background:var(--card); color:var(--text-2); border:1px solid var(--border-2); }
 .icon:hover:not(:disabled) { background:var(--soft); border-color:var(--primary); color:var(--primary); }
 
-.status { font-size:var(--fs-md); color:var(--muted); margin-top:10px; min-height:1.5em; }
+.status { font-size:var(--fs-md); color:var(--muted); min-height:1.5em; }
 .bar { height:6px; background:var(--border); border-radius:999px; overflow:hidden; margin-top:8px; }
 .bar > div { height:100%; width:0; background:var(--ok); border-radius:999px; transition:width .3s; }
 .pill { display:inline-flex; align-items:center; gap:4px; font-size:var(--fs-xs); font-weight:500; padding:2px 8px; border-radius:999px;
@@ -98,6 +98,30 @@ button.link:hover:not(:disabled) { background:none; text-decoration:underline; }
 .errmsg { color:var(--err); font-size:var(--fs-xs); }
 .errmsg:empty { display:none; }
 .empty { text-align:center; color:var(--muted); padding:40px 12px; }
+.when { display:inline-block; white-space:nowrap; }
+td > .when::first-letter { text-transform:uppercase; }      /* "Today 13:53" on its own, "Saved today 13:53" in a sentence */
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* "More" menu (components/MoreMenu.tsx): the actions that are not the next step */
+.more { position:relative; display:inline-flex; }
+.more > button .i { width:14px; height:14px; transform:rotate(90deg); }
+.more-list { position:absolute; right:0; top:calc(100% + 6px); z-index:30; display:flex; flex-direction:column; min-width:250px; padding:6px;
+             background:var(--card); border:1px solid var(--border-2); border-radius:var(--r); box-shadow:var(--shadow-lg); }
+.more-list button { justify-content:flex-start; gap:10px; height:40px; padding:0 10px; border:0; border-radius:var(--r-sm); background:none; color:var(--text); font-weight:400; }
+.more-list button:hover:not(:disabled) { background:var(--hover); color:var(--text); }
+.more-list .i { color:var(--muted); }
+.more-list button.danger, .more-list button.danger:hover:not(:disabled), .more-list .danger .i { color:var(--err); }
+.more-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 10px 4px; margin-top:4px; border-top:1px solid var(--border); }
+
+/* a panel that opens with a click on its title */
+.fold > summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:-20px; padding:16px 20px; cursor:pointer; list-style:none; border-radius:var(--r-lg); }
+.fold > summary::-webkit-details-marker { display:none; }
+.fold > summary b { font-size:var(--fs-lg); }
+.fold > summary::after { content:""; width:8px; height:8px; margin-left:auto; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(45deg); }
+.fold[open] > summary::after { transform:rotate(-135deg); }
+.fold[open] > summary { margin-bottom:0; }
+.fold > summary:focus-visible { outline:2px solid var(--primary); outline-offset:-3px; }
+dialog { background:var(--card); color:var(--text); }
 .boot { padding:40px; text-align:center; }
 
 /* icons (SVG sprite, components/Icon.tsx) */

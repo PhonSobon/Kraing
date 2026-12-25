@@ -4,19 +4,21 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useCrumbs, useSession } from "@/components/session";
-import { NOT_RUNNING, toolsFor } from "@/lib/tools";
+import { NOT_RUNNING, toolsFor, type Next } from "@/lib/tools";
 
 export default function ToolsPage() {
-  const { can } = useSession();
+  const { can, me } = useSession();
   const [state, setState] = useState<Record<string, string>>({});
+  const [next, setNext] = useState<Next[]>([]);
   useCrumbs([["All tools"]]);
   const tools = toolsFor(can).filter(t => t.id !== "admin");
 
   useEffect(() => {
     let on = true;
-    for (const t of toolsFor(can)) t.state?.().then(s => s.text, () => NOT_RUNNING).then(text => { if (on) setState(s => ({ ...s, [t.id]: text })); });
+    for (const t of toolsFor(can)) t.state?.(me.role).then(s => { if (on && s.next) setNext(s.next); return s.text; }, () => NOT_RUNNING)
+      .then(text => { if (on) setState(s => ({ ...s, [t.id]: text })); });
     return () => { on = false; };
-  }, [can]);
+  }, [can, me.role]);
 
   return (
     <section className="tools">
@@ -31,6 +33,13 @@ export default function ToolsPage() {
           </Link>
         ))}
       </div>
+      {next.length > 0 && <>
+        <h2>Continue your work</h2>
+        <ul className="features">
+          {next.map(x => <li key={x.href}><Link href={x.href}>
+            <span className="feature-text"><b>{x.name}</b><small>{x.text}</small></span><Icon name="chevron-right" /></Link></li>)}
+        </ul>
+      </>}
     </section>
   );
 }

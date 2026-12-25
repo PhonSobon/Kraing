@@ -98,8 +98,7 @@ dialog.push-dlg h3 { margin:0 0 16px; font-size:var(--fs-lg); display:flex; alig
 .imp-summary .bad { color:var(--err); }
 .pair-table-wrap { max-height:340px; overflow:auto; border:1px solid var(--border); border-radius:var(--r-sm); margin-bottom:8px; }
 .pair-table { width:100%; border-collapse:collapse; font-size:var(--fs-md); }
-.pair-table th { position:sticky; top:0; background:var(--soft); text-align:left; padding:6px 10px; font-size:var(--fs-xs);
-                 text-transform:uppercase; letter-spacing:.04em; color:var(--muted); border-bottom:1px solid var(--border); }
+.pair-table th { position:sticky; top:0; background:var(--soft); text-align:left; padding:6px 10px; font-size:var(--fs-xs); color:var(--muted); border-bottom:1px solid var(--border); }
 .pair-table td { padding:6px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
 .pair-table td:first-child { width:35%; word-break:break-all; color:var(--muted); }
 .pair-table tr.missing td { background:var(--err-soft); }

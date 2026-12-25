@@ -19,7 +19,8 @@
 .tag { font-size:var(--fs-xs); font-weight:500; padding:2px 8px; background:var(--hover); color:var(--text-2); border-radius:999px; white-space:nowrap; }
 .tc-del { margin-left:auto; width:var(--h-sm); height:var(--h-sm); padding:0; background:none; color:var(--faint); border:0; }
 .tc-del:hover:not(:disabled) { background:var(--err-soft); color:var(--err); }
-.tc-body { display:flex; flex-direction:column; flex:1; padding:10px 18px 18px; }
+.tc-body { display:flex; flex-direction:column; flex:1; padding:16px 18px 18px; }
+.tc-top { display:flex; align-items:flex-start; gap:8px; }
 .tc-body h3 { margin:0 0 4px; font-size:var(--fs-lg); font-weight:600; word-break:break-word; }
 .tc-desc { color:var(--muted); margin:0 0 14px; }
 .tc-counts { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; color:var(--text-2); }

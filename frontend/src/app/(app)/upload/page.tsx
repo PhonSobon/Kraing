@@ -7,6 +7,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { When } from "@/components/When";
 import { CutEditorPanel } from "@/components/CutEditorPanel";
 import { FolderUploadPanel } from "@/components/FolderUploadPanel";
 import { HubLoadPanel } from "@/components/HubLoadPanel";
@@ -86,7 +87,7 @@ function LoadData() {
       if (token !== loadToken.current) return;
       ed.load({ id: j.id, name: j.name, duration: j.duration, offset: 0 }, j.segments, decodePeaks(p.peaks), p.rate);
       setOpenId(j.id);
-      setStatus("Fix the cuts: drag across the waveform to crop, drag a dark line to move a cut, double-click a line to merge, S to cut at the playhead.");
+      setStatus("Drag a dark line to move a cut. Double-click it to join two clips.");
     } catch (e: any) { setStatus("Cannot open audio: " + e.message); }
   }, []);
 
@@ -129,11 +130,11 @@ function LoadData() {
       }
     }
     uploading.current = false;
-    setStatus(failed ? `${failed} file(s) could not be read — remove them and try another format.`
+    setStatus(failed ? `${failed} file(s) could not be read. Remove them and try another format.`
                      : "Upload finished. Choose a cut length, then “Cut selected audio” or “Cut all audio”.");
     notify(failed ? `${failed} file(s) could not be read. Remove them and try another format.` : "Upload finished. Choose a cut length, then cut the audio.",
            failed ? "error" : "success");
-    if (dups) notify(`${dups} file(s) look like audio already in the tool — see the warning under each file, or open Duplicates.`, "warn", 0);
+    if (dups) notify(`${dups} file(s) look like audio already in the tool. See the warning under each file.`, "warn", 0);
   };
 
   const removeItem = async (it: Item) => {
@@ -180,7 +181,7 @@ function LoadData() {
 
   const cutAll = async () => {
     const list = items.filter(ready), sec = cutSec(), edited = list.filter(a => (a.count || 0) > 1).length;
-    if (!await askConfirm(`Cut all ${list.length} audio into ${sec} s crops?` + (edited ? `\n\n${edited} of them are already cut — their cuts will be replaced.` : ""),
+    if (!await askConfirm(`Cut all ${list.length} audio into ${sec} s crops?` + (edited ? `\n\n${edited} of them are already cut. Their cuts will be replaced.` : ""),
                           { title: "Cut all audio", ok: "Cut all" })) return;
     setBusy(true);
     try {
@@ -260,7 +261,7 @@ function LoadData() {
                     <span className="bar"><div style={{ width: `${(it.progress || 0) * 100}%` }} /></span></>
                   : it.error ? <span className="errmsg">{it.error}</span>
                   : <><span className="pill dur"><Icon name="clock" />{fmtDur(it.duration || 0)}</span>
-                      <span className={`pill ${isCut(it) ? "ok" : "warn"}`}>{isCut(it) ? <><Icon name="scissors" />{it.count} crops</> : "Not cut yet"}</span></>}
+                      <span className={`pill ${isCut(it) ? "ok" : "warn"}`}>{isCut(it) ? <><Icon name="scissors" />{it.count} clips</> : "Not cut yet"}</span></>}
                 </div>
                 {!!it.duplicates?.length && (
                   <Link className="ar-dup" href="/duplicates" title="Open Duplicates to compare and decide">
@@ -271,7 +272,7 @@ function LoadData() {
             </div>
           ))}
         </div>
-        {!items.length && <div className="list-empty">No audio yet — upload files above. Click a file to show its waveform.</div>}
+        {!items.length && <div className="list-empty">No audio yet.</div>}
 
         <div className="step"><span className="num">3</span> Cut length</div>
         <div className="row">
@@ -285,27 +286,27 @@ function LoadData() {
           </label>
           <button disabled={!open || busy} title="Cut the audio shown on the waveform" onClick={cutOpen}><Icon name="scissors" /> Cut selected audio</button>
           <button className="sec" disabled={!readyItems.length || busy} title="Cut every audio in the list with this length" onClick={cutAll}><Icon name="scissors" /> Cut all audio</button>
-          <span className="muted">{open ? `About ${est} crop${est === 1 ? "" : "s"} of ${cutSec()} s for “${open.name}”` : ""}</span>
+          <span className="muted">{open ? `“${open.name}” becomes about ${est} clip${est === 1 ? "" : "s"}` : ""}</span>
         </div>
       </div>
 
       <CutEditorPanel hidden={!openId} title={open?.name || ""} duration={open?.duration || 0}
-                      info={open?.created ? "Uploaded " + open.created : ""} hooks={hooks} status={status} setStatus={setStatus}
+                      info={open?.created ? <>Uploaded <When at={open.created} /></> : ""} hooks={hooks} status={status} setStatus={setStatus}
                       onReady={ed => { editor.current = ed; }} />
 
       {readyItems.length > 0 && (
         <div className="panel pushbar">
           <div className="step"><span className="num">4</span> Push to task
-            <span className="pick-links">— tick the audio to push:{" "}
-              <button type="button" className="link" onClick={() => update(l => l.map(a => ({ ...a, pick: true })))}>all</button>·
-              <button type="button" className="link" onClick={() => update(l => l.map(a => ({ ...a, pick: isCut(a) })))}>cut only</button>·
+            <span className="pick-links">Select
+              <button type="button" className="link" onClick={() => update(l => l.map(a => ({ ...a, pick: true })))}>all</button>
+              <button type="button" className="link" onClick={() => update(l => l.map(a => ({ ...a, pick: isCut(a) })))}>only cut audio</button>
               <button type="button" className="link" onClick={() => update(l => l.map(a => ({ ...a, pick: false })))}>none</button></span></div>
           <div className="row">
             <label className="secs">Task name <input size={28} aria-label="Task name" placeholder={placeholder} value={taskName} onChange={e => setTaskName(e.target.value)} /></label>
-            <button disabled={!picked.length || busy} onClick={push}>Push {picked.length} selected audio to task <Icon name="arrow-right" /></button>
+            <button disabled={!picked.length || busy} onClick={push}><Icon name="upload" /> Push {picked.length} audio to a task</button>
             <span className="muted">
-              {pushed && <><Icon name="check" />Pushed to <Link href={`/tasks/${pushed.id}`}>{pushed.name}</Link> · </>}
-              {picked.length} of {readyItems.length} audio ticked{picked.length < readyItems.length ? " — the others stay here" : ""}{uncut ? ` · ${uncut} ticked audio not cut yet` : ""}
+              {pushed && <><Icon name="check" />Pushed to <Link href={`/tasks/${pushed.id}`}>{pushed.name}</Link>. </>}
+              {picked.length < readyItems.length ? `The other ${readyItems.length - picked.length} stay here. ` : ""}{uncut ? `${uncut} not cut yet.` : ""}
             </span>
           </div>
         </div>

@@ -272,4 +272,10 @@ dialog a { color: var(--pen); overflow-wrap: anywhere; }
   .btn, .ghost { padding-block: 9px; }
   .up-drop:not(.small) { padding-block: 28px; }
 }
+@media (max-width: 560px) {
+  /* the Menu has these too: the page and its text come first */
+  .in-kraing :is(#btnBatch, #btnExport, #btnHub) { display: none; }
+  .sheet-foot { flex-wrap: nowrap; }
+  .sheet-foot > * { padding-inline: 8px; white-space: nowrap; }
+}
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }

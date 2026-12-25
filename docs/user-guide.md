@@ -25,16 +25,16 @@ There is no sign-up: everyone signs in with an account the administrator made. T
 Annotators and reviewers see only the tasks and datasets a manager added them to (the **Members** button). Every package goes through one review:
 
 ```
-Todo (annotator) --Complete--> Review --Accept--> Done
-        ^                        |
-        +---- Return + note -----+
+To annotate --Complete--> To review --Accept--> Done
+      ^                       |
+      +---- Return + note ----+
 ```
 
 Nobody can review a package they annotated themselves (except the administrator). An accepted package can no longer be changed by its annotator. When you push a task to the Hub you choose **accepted** packages or all **completed** ones.
 
 Inspection and acceptance used to be two separate steps with two roles (Quality Inspector, Acceptor). They are one review now: at start-up, users who had the Acceptor role become Reviewers (and are signed out once), task members listed as acceptors become reviewers, and a package that had passed the old inspection but was never accepted waits for the review again. Accepted packages and the review history are kept.
 
-Managers add people to a task or a dataset with the **Members** button on its page. Instead of assigning annotators one by one, a manager can press **Push to annotators** on the task card in Tasks (or on the task page) once the data is loaded: every annotator then sees the task under **Available to pull** in Tasks and joins it with **Pull dataset**. A pull is exclusive: the first annotator who pulls the task gets it, and it disappears from Available to pull for all other annotators (any number of users can share a role, e.g. 4 administrators and 10 annotators; push several tasks so each annotator can pull one). **Take back** works only until someone pulls it. Once an annotator has pulled the task, the card shows a purple **Pulled by …** status and Take back is disabled (remove that person in **Members** first if they really should stop). The Members dialog has the same switch per role (**Open for pulling**), and for datasets reviewers can be allowed to claim the dataset (**Claim dataset** in Dataset Cleaning). Use the avatar (top right) to change your password or log out.
+Managers add people to a task or a dataset with **Members** (under **More** on the page of a task). Instead of assigning annotators one by one, a manager can press **Push to annotators** on the task card in Tasks (or on the task page) once the data is loaded: every annotator then sees the task under **Available to pull** in Tasks and joins it with **Pull task**. A pull is exclusive: the first annotator who pulls the task gets it, and it disappears from Available to pull for all other annotators (any number of users can share a role, e.g. 4 administrators and 10 annotators; push several tasks so each annotator can pull one). **Take back** works only until someone pulls it. Once an annotator has pulled the task, the card shows a purple **Pulled by …** status and Take back is disabled (remove that person in **Members** first if they really should stop). The Members dialog has the same switch per role (**Open for pulling**), and for datasets reviewers can be allowed to claim the dataset (**Claim dataset** in Dataset Cleaning). Use the avatar (top right) to change your password or log out.
 
 ---
 
@@ -53,32 +53,31 @@ This page shows only the waveform and the cut tools, with no text.
 
 ### 2. Push to a task
 
-Every audio file has a checkbox, which is ticked automatically once the file is cut. Enter a task name and click **Push N selected audio to task →**. The ticked files become one **task** (a batch of work). Unticked files stay on Load Data for later.
+Every audio file has a checkbox, which is ticked automatically once the file is cut. Enter a task name and click **Push N audio to a task**. The ticked files become one **task** (a batch of work). Unticked files stay on Load Data for later.
 
 ### 3. Annotate the packages
 
-**Tasks** shows one card per task. Open a task to see its **Task Batch List**: one *package* per crop, named like `news_0003`, in **Todo** and **Processed** tabs, with search, an annotator filter and duration statistics.
+**Tasks** shows one card per task. Open a task to see its packages, one per crop, named like `news_0003`, in the tabs **To annotate**, **To review** and **Done**. The main button (**Annotate next** or **Review next**) opens the next one. The other actions are under **More**.
 
-- **Recognize all** runs the local Khmer ASR on every package that has no text yet. Text you typed by hand is never overwritten. Recognized packages stay in **Todo** with the status **To check**.
-- **Claim Package** opens the next package in Todo.
-- A package moves to **Processed** only when you have checked it and press **✓ Complete** on the package page (or skip it). **Back to Todo** reopens a completed package; removing the text of a segment also puts it back in Todo.
+- **More, Recognize all** runs the local Khmer ASR on every package that has no text yet. Text you typed by hand is never overwritten. Recognized packages stay in **To annotate** with the status **Text to check**.
+- A package moves to **To review** when you press **Complete** in the bar at the bottom of its page. **More, Annotate again** reopens a completed package; removing the text of a segment does too.
 
 On the **package page**:
 
 - The crop is shown in the same waveform editor. If more than one person speaks, cut it into **dialogue segments**, one per speaker turn (press **S** at the playhead, or drag across the waveform).
-- The **Dialogue Segments** table has, for each segment: the role (speaker), the annotation text, the normalized text, and ▶ play / ↻ recognize / 🗑 skip buttons.
-- **Role Information:** age group, gender and native speaker, for each role.
-- **Overall Audio Information:** language, accent, domain, speech style, speaker overlap, background sound, special challenges and code switching. These are pre-filled from the previous package.
-- Missing required fields are listed at the bottom of the page. **Annotation Specification** shows the annotation guidelines.
+- The **Text** table has, for each segment: who speaks, what is said, the normalized text, and buttons to play, recognize, cut or leave it out.
+- **About the speaker:** age group, gender and native speaker, for each role.
+- **About the audio:** language, accent, topic, speaking style, number of speakers, background sound and what makes it hard to hear. It is filled in from the previous package, and stays closed when nothing is missing.
+- The bar at the bottom says what is still needed. **Writing rules** shows how to write the text, **How to cut** the keys for cutting.
 
-The **normalized text** is made automatically from the annotation text: Khmer word segmentation with [khmercut](https://github.com/seanghay/khmercut), Khmer digits changed to 0-9, and zero-width spaces removed. Edit it if the segmentation is wrong; **↺ Auto-normalize** makes it again.
+The **normalized text** is made automatically from the annotation text: Khmer word segmentation with [khmercut](https://github.com/seanghay/khmercut), Khmer digits changed to 0-9, and zero-width spaces removed. Edit it if the segmentation is wrong; **Fill in again** makes it again.
 
 Every change is saved on the server as you work, so you can close the browser and continue later.
 
 ### 4. Export or push
 
-- **⬇ Export task ZIP** downloads WAV files and a `metadata.json` (see [Output formats](#output-formats)).
-- **⬆ Push to Hugging Face** appears once every package is completed (Todo is empty). It uploads the completed packages as parquet to a Hub dataset repo (see [Pushing to the Hub](#pushing-to-the-hugging-face-hub)). Many tasks can be pushed to the same repo. A **private** repo needs your access token (write).
+- **More, Export as ZIP** downloads WAV files and a `metadata.json` (see [Output formats](#output-formats)).
+- **More, Push to Hugging Face** appears once a package is completed. It uploads the completed packages as parquet to a Hub dataset repo (see [Pushing to the Hub](#pushing-to-the-hugging-face-hub)). Many tasks can be pushed to the same repo. A **private** repo needs your access token (write).
 
 ---
 

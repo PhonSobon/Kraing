@@ -13,3 +13,16 @@ export const nowStamp = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 };
 export const r3 = (t: number) => Math.round(t * 1000) / 1000;
+/** "2026-04-05 13:53:20" -> "today 13:53", "yesterday 13:53", "5 Apr 13:53", or "5 Apr 2025" in another year */
+export const fmtWhen = (at: string, now = new Date()) => {
+  const d = new Date(at.replace(" ", "T"));
+  if (isNaN(+d)) return at;
+  const day = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5, ago = day(now) - day(d);
+  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  if (ago === 0) return `today ${time}`;
+  if (ago === 1) return `yesterday ${time}`;
+  const date = `${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]}`;
+  return d.getFullYear() === now.getFullYear() ? `${date} ${time}` : `${date} ${d.getFullYear()}`;
+};
+/** "1 clip", "3 clips" */
+export const count = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;

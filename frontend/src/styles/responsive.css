@@ -12,7 +12,7 @@ img, video, canvas { max-width:100%; }
 .form-grid { grid-template-columns:repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
 .load-sources { grid-template-columns:repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .imp-grid { grid-template-columns:repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
-.act-cards { grid-template-columns:repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
+.act-cards { grid-template-columns:repeat(auto-fill, minmax(min(130px, 100%), 1fr)); }
 .imp-row .fld.grow { flex-basis:min(320px, 100%); }
 .imp-row .fld { flex-basis:min(220px, 100%); }
 .report-row select { min-width:min(260px, 100%); }
@@ -32,6 +32,9 @@ img, video, canvas { max-width:100%; }
   .main { padding:20px 16px 56px; }
   .dash-grid { grid-template-columns:1fr; }
 }
+
+/* table columns that a small screen leaves out (the page behind the row has them) */
+@media (max-width:820px) { .opt { display:none !important; } }
 
 /* ---------- phone ---------- */
 @media (max-width:640px) {
@@ -53,9 +56,6 @@ img, video, canvas { max-width:100%; }
   .filter-bar > * { flex:1 1 100%; max-width:none; }
   .filter-bar > button, .filter-bar > .count-note { flex:none; }
   .act-filters .chip { height:var(--h-sm); padding:0 10px; font-size:var(--fs-xs); }
-  .pkg-actions { gap:6px; }
-  .pkg-actions select { max-width:100%; }
-  .pkg-actions .sep { display:none; }
 
   /* cards and stats */
   .act-cards { grid-template-columns:1fr 1fr; gap:8px; }
@@ -66,7 +66,14 @@ img, video, canvas { max-width:100%; }
 
   /* tables scroll edge to edge inside the panel */
   .panel > .table-wrap, .panel .table-wrap { margin-left:-14px; margin-right:-14px; border-left:0; border-right:0; border-radius:0; }
-  .pkg-table th, .pkg-table td { padding:10px 12px; }
+  .pkg-table th, .pkg-table td { padding:10px 8px; }
+  .pkg-table :is(th, td):first-child { padding-left:14px; }
+  .pkg-table :is(th, td):last-child { padding-right:14px; }
+  .pkg-table.fit th, .pkg-table.fit .st, .act-table.fit td:first-child b { white-space:normal; }
+  .u-avatar, .u-name .pill { display:none; }
+  .u-name { white-space:normal; overflow-wrap:anywhere; }
+  .u-role { width:128px; }
+  .user-table .more > button { padding:0 10px; }
   .dash-prog { width:100px; }
 
   /* the cut editor and the package page */
@@ -75,10 +82,12 @@ img, video, canvas { max-width:100%; }
   .controls .sep { display:none; }
   .controls input[type=range] { width:96px; }
   .clock { min-width:0; }
-  .pkg-bar { padding:10px 12px; }
-  .pkg-nav { width:100%; justify-content:space-between; }
   .pkg-foot { gap:8px; }
-  .pkg-foot > button { flex:1 1 auto; }
+  .pkg-foot > button { flex:1 1 auto; height:44px; }
+  .pkg-foot .pkg-need:empty { display:none; }
+  .main:has(#pkgWorkView) { padding-bottom:0; }
+  .wavebox + .hbar { display:none; }
+  .fold > summary { margin:-14px; padding:14px; }
   .review-bar { align-items:flex-start; padding:10px 12px; }
   .rv { padding:12px; }
   .rv-wave { flex-wrap:wrap; }

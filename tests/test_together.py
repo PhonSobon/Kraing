@@ -267,6 +267,118 @@ def test_reviewer_and_visitor(kraing, browser):
     assert not problems
 
 
+def test_speech_from_annotator_to_reviewer(kraing, browser):
+    """One package: the start page leads to it, the annotator completes it, the reviewer returns it, then accepts it."""
+    problems = []
+    admin = browser.new_context().request
+    assert admin.post(WEB + "/api/auth/login", data={"username": "admin", "password": ADMIN}).ok
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setparams((1, 2, 16000, 0, "NONE", ""))
+        w.writeframes(b"\0\x10" * 32000)
+    audio = admin.post(WEB + "/api/audios", multipart={"audio": {"name": "talk.wav", "mimeType": "audio/wav", "buffer": b.getvalue()}}).json()
+    for name, role in (("vanna", "annotator"), ("rith", "inspector")):
+        assert admin.post(WEB + "/api/users", data={"username": name, "password": FIRST, "role": role, "name": name.title()}).status == 201
+        own = browser.new_context().request
+        assert own.post(WEB + "/api/auth/login", data={"username": name, "password": FIRST}).ok
+        assert own.post(WEB + "/api/auth/password", data={"current": FIRST, "new": OWN}).ok
+    made = admin.post(WEB + "/api/tasks", data={"name": "Morning talk", "audio_ids": [audio["id"]],
+                                                "members": {"annotator": ["vanna"], "inspector": ["rith"]}})
+    assert made.ok, made.text()
+
+    page = sign_in(browser, "vanna", OWN, problems)
+    page.wait_for_url("**/tools")
+    expect(page.locator('[data-tool="speech"]')).to_contain_text("1 package to annotate")
+    page.get_by_role("link", name="Morning talk").click()
+    page.get_by_role("button", name="Annotate next").click()
+    text = page.get_by_label("Text of segment 1", exact=True)
+    expect(text).to_be_visible()
+    # on a laptop the text can be read and written without scrolling
+    box, foot = text.bounding_box(), page.locator(".pkg-foot").bounding_box()
+    assert box["y"] + box["height"] <= foot["y"], (box, foot)
+    text.fill("សួស្តី ប្រទេសកម្ពុជា")
+    expect(page.get_by_label("Normalized text of segment 1")).not_to_have_value("")
+    expect(page.locator(".pkg-need")).to_contain_text("Still needed: Narrator: age group, gender, native speaker")
+    page.get_by_label("Age group").select_option("18-35")
+    page.get_by_label("Female").check()
+    page.get_by_role("group", name="Native speaker").get_by_label("Yes").check()
+    page.get_by_label("Accent").fill("Phnom Penh")
+    page.locator("label.fld", has_text=re.compile("^Topic(?! in detail)")).locator("select").select_option(label="News and media")
+    page.get_by_label("Speaking style").select_option("Read")
+    expect(page.locator(".pkg-need")).to_have_text("Everything is filled in.")
+    no_sideways_scroll(page)
+    shot(page, "speech_package")
+    page.get_by_role("button", name="Complete", exact=True).click()
+    expect(page.get_by_role("tab", name="To review")).to_contain_text("1")
+    expect(page.locator(".save-state")).to_contain_text("saved")
+
+    check = sign_in(browser, "rith", OWN, problems)
+    check.wait_for_url("**/tools")
+    check.get_by_role("link", name="Morning talk").click()
+    check.get_by_role("button", name="Review next").click()
+    check.get_by_role("button", name="Return to annotator").click()
+    window = check.get_by_role("dialog")
+    window.get_by_role("button", name="Return to annotator").click()
+    expect(window.get_by_role("alert")).to_have_text("Write what the annotator has to fix.")
+    window.get_by_label("What has to be fixed").fill("សូមស្តាប់ម្តងទៀត")
+    window.get_by_role("button", name="Return to annotator").click()
+    expect(check.get_by_text("Nothing to review yet.")).to_be_visible()
+
+    page.goto(WEB + "/tools")
+    expect(page.locator(".features")).to_contain_text("1 returned to you")
+    page.get_by_role("link", name="Morning talk").click()
+    expect(page.locator(".pkg-table")).to_contain_text("សូមស្តាប់ម្តងទៀត")
+    page.get_by_role("button", name="Annotate next").click()
+    expect(page.locator(".review-bar")).to_contain_text("សូមស្តាប់ម្តងទៀត")
+    expect(page.locator("details.fold summary")).to_contain_text("News and media")            # already filled in: closed
+    page.get_by_role("button", name="Complete again").click()
+    expect(page.get_by_role("tab", name="To review")).to_contain_text("1")
+    expect(page.locator(".save-state")).to_contain_text("saved")
+
+    check.reload()
+    check.get_by_role("button", name="Review next").click()
+    check.get_by_role("button", name="Accept").click()
+    expect(check.get_by_role("tab", name="Done")).to_contain_text("1")
+    # phone: the text is as wide as the screen allows
+    page.reload()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.get_by_role("tab", name="Done").click()
+    page.get_by_role("button", name="View talk_0001").click()
+    shot(page, "speech_package_phone")
+    assert page.get_by_label("Text of segment 1", exact=True).bounding_box()["width"] > 300
+    no_sideways_scroll(page)
+    assert not problems
+
+
+def test_admin_menus(kraing, browser):
+    """The actions behind More and Manage, and adding a user in a window."""
+    problems = []
+    page = sign_in(browser, "admin", ADMIN, problems)
+    page.wait_for_url("**/tools")
+    page.goto(WEB + "/users")
+    page.get_by_role("button", name="Add user").click()
+    window = page.get_by_role("dialog")
+    window.get_by_label("User name").fill("mony")
+    window.get_by_label("First password").fill(FIRST)
+    window.get_by_role("button", name="Add user").click()
+    row = page.locator("tr", has_text="mony")
+    expect(row).to_contain_text("First password not changed yet")
+    row.get_by_role("button", name="Manage").click()
+    expect(row.get_by_role("button", name="Delete")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(row.get_by_role("button", name="Delete")).to_be_hidden()
+    row.get_by_role("button", name="Manage").click()
+    row.get_by_role("button", name="See activity").click()
+    page.wait_for_url("**/activity?user=mony")
+    no_sideways_scroll(page)
+    page.goto(WEB + "/tasks")
+    page.get_by_text("Morning talk").first.click()
+    page.get_by_role("button", name="More").click()
+    page.get_by_role("button", name="Members").click()
+    expect(page.get_by_role("dialog")).to_contain_text("Vanna")
+    assert not problems
+
+
 def test_home_login_phone_and_dark(kraing, browser):
     problems = []
     ctx = browser.new_context(viewport={"width": 1366, "height": 900})
@@ -302,10 +414,14 @@ def test_home_login_phone_and_dark(kraing, browser):
     phone.set_viewport_size({"width": 1366, "height": 768})
     phone.evaluate("document.documentElement.dataset.theme = 'dark'")
     shot(phone, "dark")
-    for path in ("/dashboard", "/upload", "/users", "/activity"):
-        phone.goto(WEB + path)
-        expect(phone.locator(".main")).not_to_be_empty()
-        no_sideways_scroll(phone)
+    for width in (1366, 390):
+        phone.set_viewport_size({"width": width, "height": 800})
+        for path in ("/dashboard", "/upload", "/users", "/activity", "/tasks", "/duplicates"):
+            phone.goto(WEB + path)
+            expect(phone.locator("main h2").first).to_be_visible()
+            phone.wait_for_load_state("networkidle")
+            no_sideways_scroll(phone)
+            shot(phone, f"{path[1:]}_{width}")
     assert not problems
 
 

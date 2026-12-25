@@ -352,6 +352,8 @@ def test_dashboard(team, add_user):
     other = client.post("/api/tasks", json={"name": "Open", "audio_ids": [a["id"]]}).json["id"]
     client.put(f"/api/tasks/{other}/share", json={"annotator": True})
     d = client.get("/api/dashboard").json
+    row = next(r for r in d["rows"] if r["id"] == other)                         # nobody opened its audio yet: it still counts
+    assert row["packages"] == row["stages"]["annotating"] == client.get(f"/api/tasks/{other}").json["count"] == 1
     assert d["tasks"]["waiting_pull"] == 1 and "waiting_pull" in [x["kind"] for x in d["attention"]]
     free.post(f"/api/tasks/{other}/pull")
     d = client.get("/api/dashboard").json

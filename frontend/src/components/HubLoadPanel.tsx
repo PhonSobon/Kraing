@@ -60,7 +60,7 @@ export function HubLoadPanel() {
     sp.next_row ? `rows 0–${(sp.next_row - 1).toLocaleString()} already loaded` : "",
     per ? `this load: rows ${s0.toLocaleString()}–${last != null ? last.toLocaleString() : "end"} in ${n} task${n > 1 ? "s" : ""} of ${per} clips`
         : sp.bytes ? `the whole split as one task (${fmtSize(sp.bytes)} to download)` : "the whole split as one task",
-    sp.partial ? "⚠ the Hub has parquet for only the first part of this split (about 5 GB): later rows cannot be loaded" : ""].filter(Boolean).join(" · ") : "";
+    sp.partial ? "The Hub has parquet for only the first part of this split (about 5 GB): later rows cannot be loaded" : ""].filter(Boolean).join(", ") : "";
 
   const load = async () => {
     if (!info || !cfg || !sp) return;
@@ -72,7 +72,7 @@ export function HubLoadPanel() {
       if (r.warning) notify(r.warning, "warn", 0);
       setMade(m => [...r.tasks, ...m]);
       notify((r.tasks.length > 1 ? `Loading ${r.tasks.length} tasks` : `Loading the task “${r.tasks[0].name}”`) +
-             " — the clips are downloaded in the background; each one becomes a package with its text.", "info");
+             ". The clips appear in it while they load.", "info");
       const ends = r.tasks.map(t => (t.source?.start_row || 0) + (t.source?.max_rows || 0)).filter(Boolean);
       sp.next_row = Math.max(sp.next_row || 0, ...ends);
       if (max) setStart(String(sp.next_row)); else setInfo(null);   // ready for the next batches
@@ -83,15 +83,12 @@ export function HubLoadPanel() {
   const opts = (cols: { name: string; type: string }[]) => cols.map(x => <option key={x.name} value={x.name}>{x.name} ({x.type})</option>);
   return (
     <div className="panel">
-      <b className="sec-title"><Icon name="download" /> Load a Hugging Face dataset into tasks</b>
-      <p className="muted">For speech that already has its text: every clip becomes a package of a task with the text filled in.
-        Annotators check it (no recognition needed), then the review as usual.</p>
       <div className="imp-row">
         <label className="fld grow"><span className="req">Dataset</span>
-          <input placeholder="e.g. seanghay/khmer_mpwt_speech or its URL" autoComplete="off" value={repo}
+          <input placeholder="seanghay/khmer_mpwt_speech" autoComplete="off" value={repo}
                  onChange={e => setRepo(e.target.value)} onKeyDown={e => { if (e.key === "Enter") inspect(); }} /></label>
         <label className="fld"><span>Access token</span>
-          <input type="password" placeholder="Only for private / gated datasets" autoComplete="off" value={token} onChange={e => setToken(e.target.value)} /></label>
+          <input type="password" placeholder="Only for private datasets" autoComplete="off" value={token} onChange={e => setToken(e.target.value)} /></label>
         <button onClick={inspect} disabled={loading}>{loading ? <><Icon name="loader" className="spin" /> Loading…</> : <><Icon name="search" /> Load</>}</button>
       </div>
       <div className="errmsg">{err}</div>
@@ -103,7 +100,7 @@ export function HubLoadPanel() {
                 {info.configs.map(c => <option key={c.name}>{c.name}</option>)}</select></label>
             <label className="fld"><span>Split</span>
               <select value={sp.name} onChange={e => pickSplit(info, cfg.splits.find(s => s.name === e.target.value)!)}>
-                {cfg.splits.map(s => <option key={s.name} value={s.name}>{s.name}{s.rows != null ? ` — ${s.rows.toLocaleString()} rows` : ""}</option>)}</select></label>
+                {cfg.splits.map(s => <option key={s.name} value={s.name}>{s.name}{s.rows != null ? ` (${s.rows.toLocaleString()} rows)` : ""}</option>)}</select></label>
             <label className="fld"><span className="req">Audio column</span>
               <select value={audioCol} onChange={e => setAudioCol(e.target.value)}>
                 {opts(cfg.columns.some(x => x.type === "audio") ? cfg.columns.filter(x => x.type === "audio") : cfg.columns)}</select></label>
