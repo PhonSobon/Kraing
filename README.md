@@ -1,5 +1,7 @@
 # Kraing (ក្រាំង)
 
+**English** | [ភាសាខ្មែរ](README.km.md)
+
 **One application for making Khmer language data.** Its tools share one sign-in, one team and one look:
 
 | Tool | What it does |
@@ -12,19 +14,79 @@ A *kraing* is a Khmer manuscript book made of one long folded sheet. Each tool h
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 
-## Start on Windows
+## How to run Kraing (Windows)
 
-Install [Python](https://www.python.org/downloads/), [Node.js](https://nodejs.org/) 20 or newer, [Git](https://git-scm.com) and
-[FFmpeg](https://ffmpeg.org/download.html). For handwriting drafts, also install
-[Claude Code](https://claude.com/claude-code) and sign in once. Then:
+**Read this first: does your team share the same work?**
 
-1. Download this project and double-click **`start.bat`**. The first start installs everything, which takes several minutes.
-2. It makes a `.env` file. Your user name is `admin`; the password is the line `ADMIN_PASSWORD` in that file.
-3. The browser opens **http://localhost:3000**. Sign in, choose Speech or Handwriting, then the feature you need.
+- **Yes, we share it:** only one computer runs Kraing. Everyone else opens its address in a browser and installs nothing.
+  See [Put it on the internet for your team](#put-it-on-the-internet-for-your-team).
+- **No, I want my own copy:** follow the steps below. Your copy has its own accounts and data. Nobody else sees them.
 
-On macOS or Linux: `python3 -m venv .venv && .venv/bin/python kraing.py`.
+### 1. Install the programs (only once)
 
-To use your own folder of handwriting photos, set `IMAGES_DIR` in `.env` (and `HANDWRITING_WORK` for an existing `workspace` folder).
+Open **PowerShell** and run these lines, one at a time:
+
+```powershell
+winget install -e --id Python.Python.3.12
+winget install -e --id OpenJS.NodeJS.LTS
+winget install -e --id Git.Git
+winget install -e --id Gyan.FFmpeg
+```
+
+Then **close PowerShell and open it again**, so that it finds the new programs.
+
+### 2. Download Kraing (only once)
+
+```powershell
+cd ~
+git clone https://github.com/PhonSobon/Kraing.git
+cd Kraing
+```
+
+### 3. Start it
+
+```powershell
+.\start.bat
+```
+
+You can also double-click `start.bat` in the folder. The first start downloads and builds everything. It can take 10 minutes or
+more, so keep the window open. Later starts are quick.
+
+### 4. Sign in
+
+1. The browser opens **http://localhost:3000**. If not, open it yourself.
+2. The user name is `admin`.
+3. For the password, open the file `.env` in the Kraing folder with Notepad. It is the text after `ADMIN_PASSWORD=`.
+4. Choose **Speech** or **Handwriting**.
+
+To add people, open **Administration**, **Users and roles**, **Add user**.
+
+### Every day
+
+| To | Do this |
+|---|---|
+| Start | Double-click `start.bat` |
+| Stop | Close the Kraing window |
+| Save a backup | Double-click `backup.bat` |
+| Get the newest version | Stop Kraing, run `git pull` in the Kraing folder, then start it again |
+
+### When it does not start
+
+| You see | Do this |
+|---|---|
+| "Python was not found" | Do step 1 again, then open a new PowerShell |
+| "Kraing needs node", "ffmpeg" or "git" | Install that program from step 1, then open a new PowerShell |
+| "Port 3000 is in use" (or 5100, 5200) | Kraing is probably open already. Go to http://localhost:3000 |
+| "could not be installed" | Check your internet connection, then start again |
+
+More help is in [docs/connect.md](docs/connect.md#when-something-does-not-work).
+
+**macOS or Linux:** install Python 3.12, Node.js 22, Git and FFmpeg, download Kraing as in step 2, then run
+`python3 -m venv .venv && .venv/bin/python kraing.py`.
+
+**Your own folder of handwriting photos:** set `IMAGES_DIR` in `.env` (and `HANDWRITING_WORK` for an existing `workspace` folder).
+
+**Never share your `.env` file.** It holds your password and tokens. Git does not upload it.
 
 ### Connect Claude, Hugging Face and more
 
@@ -91,7 +153,7 @@ It covers two jobs:
 - ZIP with `wavs/` + `metadata.json`.
 - Push to the Hugging Face Hub as parquet, to your own repo or as a pull request. **Many tasks or batches can be pushed to the same repo**: each one writes its own files, and the dataset card keeps a table of everything pushed.
 
-## Run the parts yourself
+## Run the parts yourself (for developers)
 
 `start.bat` does all of this for you. The speech tool has two parts, each in its own folder: a **Flask API** (Python, `backend/`) that stores everything in
 **PostgreSQL**, and a **Next.js web app** (`frontend/`) that the browser opens. You can run it **with Docker**

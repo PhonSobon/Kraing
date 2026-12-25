@@ -274,7 +274,8 @@ def main() -> int:
     running = {name: subprocess.Popen(cmd, cwd=cwd, env=settings) for name, (cmd, cwd) in parts.items()}
     try:
         for _ in range(120):
-            if answers(url + "/api/auth/me") or any(p.poll() is not None for p in running.values()):
+            # the web app is asked last: it prints an error when the other parts are not ready yet
+            if (in_use(API_PORT) and in_use(HAND_PORT) and answers(url + "/api/auth/me")) or any(p.poll() is not None for p in running.values()):
                 break
             time.sleep(0.5)
         print(f"\nKraing is running: {url}" + (f"\nFor your team:    https://{public}" if public else "") + "\nKeep this window open while you work. Close it to stop.\n", flush=True)
