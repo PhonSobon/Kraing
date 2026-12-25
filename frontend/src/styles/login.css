@@ -3,8 +3,7 @@
         padding:24px 16px; background:var(--bg); }
 .auth-brand { display:flex; align-items:center; gap:12px; color:var(--text); font-weight:600; text-decoration:none; }
 .auth-brand svg { width:40px; height:40px; flex:none; color:var(--primary); }
-.auth-brand .moul { font-size:22px; line-height:1.5; }
-.auth-brand small { display:block; font-size:var(--fs-md); font-weight:500; color:var(--muted); }
+.auth-brand .moul { font-size:28px; line-height:1.5; }
 .auth-card { width:min(360px, 100%); display:flex; flex-direction:column; gap:16px; padding:28px; border-radius:12px;
              background:var(--card); border:1px solid var(--border); }
 .auth-card h1 { margin:0; font-size:var(--fs-xl); font-weight:600; }

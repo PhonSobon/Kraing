@@ -6,7 +6,7 @@ import { THEME_SCRIPT } from "@/components/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Kraing", template: "%s | Kraing" },
+  title: { default: "ក្រាំង", template: "%s | ក្រាំង" },
   description: "Tools for making Khmer language data: speech and handwriting.",
 };
 

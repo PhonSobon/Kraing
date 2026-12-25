@@ -9,5 +9,5 @@ export function Logo() {
 
 /** The mark's name, as written beside it. */
 export function BrandName() {
-  return <span><span className="moul" lang="km">ក្រាំង</span><small>Kraing</small></span>;
+  return <span className="moul" lang="km">ក្រាំង</span>;
 }

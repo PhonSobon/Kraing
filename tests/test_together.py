@@ -393,7 +393,7 @@ def test_home_login_phone_and_dark(kraing, browser):
     expect(page.locator("#lgUser")).to_be_visible()
     shot(page, "login")
     # only the logo, two boxes and the button
-    assert page.locator("main.auth").inner_text().split() == ["ក្រាំង", "Kraing", "User", "name", "Password", "Sign", "in"]
+    assert page.locator("main.auth").inner_text().split() == ["ក្រាំង", "User", "name", "Password", "Sign", "in"]
     page.set_viewport_size({"width": 390, "height": 844})
     no_sideways_scroll(page)
     shot(page, "login_phone")

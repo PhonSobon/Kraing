@@ -62,7 +62,6 @@ select { height: 36px; padding-block: 0; line-height: normal; }
 .to-kraing:hover span { text-decoration: underline; }
 .brand { display: flex; flex-direction: column; line-height: 1.35; white-space: nowrap; }
 .brand-km { font-weight: 600; font-size: var(--title); }
-.brand-en { font-size: var(--small); color: var(--quiet); }
 .progress { flex: 1; min-width: 0; max-width: 440px; }
 .strip { display: flex; height: 7px; border-radius: 4px; overflow: hidden; background: #DDE6E2; }
 .strip span { height: 100%; min-width: 3px; }
