@@ -1,4 +1,6 @@
 """The tool inside Kraing: the platform says who is signed in and what they may do."""
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -65,7 +67,15 @@ def test_other_websites_are_refused(inside, env):
 def test_page_finds_its_files_below_the_prefix(inside):
     r = inside("dara").get("/")
     assert '<base href="/handwriting/">' in r.text and 'src="/' not in r.text and 'href="/static' not in r.text
+    assert re.search(r'static/app\.js\?v=\d+"', r.text) and re.search(r'static/style\.css\?v=\d+"', r.text)
     assert "base-uri 'self'" in r.headers["content-security-policy"] and "unsafe" not in r.headers["content-security-policy"]
+
+
+def test_photos_are_not_kept_anywhere_on_the_way(inside, env):
+    c = inside("dara")
+    for url in ("/api/file/1.jpg", "/api/annotation/1.jpg", "/api/images", "/"):
+        assert c.get(url).headers["cache-control"] == "private, no-store"
+    assert c.get("/static/app.js").headers["cache-control"] == "no-cache"
 
 
 def test_platform_not_answering(env):

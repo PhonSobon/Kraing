@@ -14,11 +14,17 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST || ".next",   // the tests can build next to a running Kraing
   async headers() {
     return [{ source: "/:path*", headers: [
+      { key: "Strict-Transport-Security", value: "max-age=31536000" },   // browsers ignore it on http://localhost
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "DENY" },                         // no other website may show Kraing inside itself
       { key: "Referrer-Policy", value: "same-origin" },
       { key: "X-Robots-Tag", value: "noindex, nofollow" },                // a tool for a team: not for search engines
     ] }];
+  },
+  // Cloudflare also answers at http://: no password may travel that way
+  async redirects() {
+    return [{ source: "/:path*", destination: "https://:host/:path*", permanent: false, has: [
+      { type: "header", key: "cf-visitor", value: '.*"scheme":"http".*' }, { type: "host", value: "(?<host>.+)" }] }];
   },
   async rewrites() {
     return [

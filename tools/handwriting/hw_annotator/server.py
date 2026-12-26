@@ -205,7 +205,9 @@ def create_app(store: Store, engine_factory, hf_api_factory=hub.default_api,
             response.headers["Content-Security-Policy"] = HEADERS["Content-Security-Policy"].replace(
                 "base-uri 'none'", "base-uri 'self'")
         if not request.url.path.startswith("/static/fonts/"):
-            response.headers["Cache-Control"] = "no-cache"
+            # photos and text are for the person who asked: neither Cloudflare nor the browser keeps a copy
+            private = platform and not request.scope["path"].startswith("/static/")
+            response.headers["Cache-Control"] = "private, no-store" if private else "no-cache"
         return response
 
     @app.exception_handler(Conflict)
@@ -262,6 +264,8 @@ def create_app(store: Store, engine_factory, hf_api_factory=hub.default_api,
         if platform:
             page = (STATIC / "index.html").read_text(encoding="utf-8")
             page = page.replace("<head>", f'<head>\n<base href="{PREFIX}/">', 1).replace("<body>", '<body class="in-kraing">', 1)
+            for name in ("app.js", "style.css"):  # Cloudflare lets browsers keep these for hours: a new version, a new address
+                page = page.replace(f'static/{name}"', f'static/{name}?v={int((STATIC / name).stat().st_mtime)}"')
             return HTMLResponse(page)
         return FileResponse(STATIC / "index.html")
 

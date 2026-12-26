@@ -17,6 +17,8 @@ Vercel cannot run Kraing: it needs programs that keep running and a disk that ke
 - Everyone signs in with a user name and password. After 5 wrong passwords, an account waits 60 seconds.
 - The speech model is for personal use and research, not for commercial use (CC BY-NC 4.0).
 
+- Photos, audio and text stay on your computer. They pass through Cloudflare when somebody opens a page, but no copy is kept there.
+  Only the static files of the website (scripts, styles, fonts) are kept.
 - Photos of handwriting can show names. Give accounts only to people who may see them.
 - With an address on the internet, each person can [connect their own Claude Code or ChatGPT](connect.md#your-own-claude-code-or-chatgpt).
 

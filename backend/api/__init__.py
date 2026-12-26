@@ -49,6 +49,12 @@ def create_app(config=None):
     return app
 
 
+def _keep_no_copy(response):
+    """Audio, text and accounts are for the person who asked: neither Cloudflare nor the browser keeps a copy."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 def _secret_key(path):
     """The key that signs the session cookies, made once (so a restart keeps everyone logged in)."""
     try:
@@ -86,6 +92,7 @@ def _register_blueprints(app):
 
     app.before_request(guard.check_api_login)
     app.after_request(activity.record)
+    app.after_request(_keep_no_copy)
     for bp in (pages.bp, auth.bp, connect.bp, audios.bp, media.bp, tasks.bp, dashboard.bp, duplicates.bp, asr.bp, export.bp,
                cleaning.bp):
         app.register_blueprint(bp)

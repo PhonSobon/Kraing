@@ -302,6 +302,18 @@ def test_connect_your_own_ai(kraing, browser):
     assert not problems
 
 
+def test_http_from_the_internet_becomes_https(kraing):
+    import http.client
+    def get(path, **h):
+        c = http.client.HTTPConnection("127.0.0.1", WEB_PORT, timeout=20)
+        c.request("GET", path, headers={"Host": "kraing.example", **h})
+        r = c.getresponse()
+        return r.status, r.getheader("Location")
+    assert get("/login?a=1", **{"CF-Visitor": '{"scheme":"http"}'}) == (307, "https://kraing.example/login?a=1")
+    assert get("/api/auth/me", **{"CF-Visitor": '{"scheme":"http"}'})[0] == 307
+    assert get("/login", **{"CF-Visitor": '{"scheme":"https"}'})[0] == 200 and get("/login")[0] == 200
+
+
 def test_reviewer_and_visitor(kraing, browser):
     problems = []
     admin = sign_in(browser, "admin", ADMIN, problems)

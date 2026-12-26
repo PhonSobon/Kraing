@@ -20,3 +20,7 @@ def test_cookie_is_secure_over_https_only(client, proto, secure):
     assert r.status_code == 200
     cookie = r.headers["Set-Cookie"]
     assert ("Secure" in cookie) is secure and "HttpOnly" in cookie and "SameSite=Lax" in cookie
+
+
+def test_nothing_is_kept_on_the_way(client):
+    assert client.get("/api/auth/me").headers["Cache-Control"] == "private, no-store"
