@@ -44,4 +44,9 @@ jobs:
       - run: npm run build
       - run: pip install -r tests/requirements.txt
       - run: playwright install --with-deps chromium
-      - run: pytest tests -q -k "${{ matrix.part }}"
+      - name: Test in a real browser
+        shell: bash
+        run: |
+          pytest tests -q -k "${{ matrix.part }}" | tee result.txt && exit 0
+          grep -E "^(E  |FAILED|ERROR|tests/)" result.txt | head -30 | sed 's/^/::error::/'
+          exit 1
