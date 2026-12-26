@@ -12,7 +12,7 @@ import { useNotify } from "@/components/notify";
 import { ROLE_LABEL, useCrumbs, useSession } from "@/components/session";
 import { api, del, getJson, newPassword } from "@/lib/api";
 import { count } from "@/lib/format";
-import { isStrong, MAX_PASSWORD } from "@/lib/password";
+import { isStrong } from "@/lib/password";
 
 interface UserRow {
   username: string; name: string; role: string; active: boolean; created: string;
@@ -101,7 +101,7 @@ export default function UsersPage() {
               {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
             </select></label>
           <label className="fld"><span className="req">First password</span>
-            <input type="password" autoComplete="new-password" maxLength={MAX_PASSWORD} value={form.password}
+            <input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} value={form.password}
                    onChange={e => setForm({ ...form, password: e.target.value })} /></label>
           <PasswordRules password={form.password} username={form.username} />
           <p className="muted">They choose their own password the first time they sign in.</p>
@@ -193,7 +193,7 @@ function SetPassword({ username, onClose, onSet }: { username: string; onClose: 
       <h3>New password for {username}</h3>
       <p className="muted">They are signed out, sign in with this password, and then choose their own.</p>
       <label className="fld"><span>New password</span>
-        <input type="password" autoComplete="new-password" autoFocus maxLength={MAX_PASSWORD} value={pw}
+        <input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus value={pw}
                onChange={e => setPw(e.target.value)} /></label>
       <PasswordRules password={pw} username={username} />
       <div className="confirm-actions">

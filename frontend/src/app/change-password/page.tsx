@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AuthLayout } from "@/components/AuthLayout";
 import { PasswordRules } from "@/components/PasswordRules";
 import { api, changePassword, getJson } from "@/lib/api";
-import { isStrong, MAX_PASSWORD } from "@/lib/password";
+import { isStrong } from "@/lib/password";
 import type { Me } from "@/lib/types";
 
 export default function ChangePasswordPage() {
@@ -45,11 +45,11 @@ export default function ChangePasswordPage() {
         <input type="password" autoComplete="current-password" autoFocus required value={f.current}
                onChange={e => setF({ ...f, current: e.target.value })} /></label>
       <label className="fld"><span>New password</span>
-        <input type="password" autoComplete="new-password" required maxLength={MAX_PASSWORD} value={f.next}
+        <input type="password" autoComplete="new-password" required value={f.next}
                onChange={e => setF({ ...f, next: e.target.value })} /></label>
       <PasswordRules password={f.next} username={name} />
       <label className="fld"><span>New password again</span>
-        <input type="password" autoComplete="new-password" required maxLength={MAX_PASSWORD} value={f.again}
+        <input type="password" autoComplete="new-password" required value={f.again}
                onChange={e => setF({ ...f, again: e.target.value })} /></label>
       <div className="errmsg" role="alert">{err}</div>
       <button type="submit" className="auth-submit" disabled={busy || !f.current || !name || !isStrong(f.next, name) || !f.again}>

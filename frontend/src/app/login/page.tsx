@@ -19,7 +19,7 @@ export default function LoginPage() {
   const [ready, setReady] = useState(false);
   const [f, setF] = useState({ username: "", password: "" });
   const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [show, setShow] = useState(false);
 
   useEffect(() => {
     getJson<{ user: Me | null }>("/api/auth/me")
@@ -43,8 +43,9 @@ export default function LoginPage() {
           <input id="lgUser" autoComplete="username" autoCapitalize="none" required autoFocus value={f.username}
                  onChange={e => setF({ ...f, username: e.target.value })} /></label>
         <label className="fld"><span>Password</span>
-          <input id="lgPass" type="password" autoComplete="current-password" required value={f.password}
+          <input id="lgPass" type={show ? "text" : "password"} autoCapitalize="none" spellCheck={false} autoComplete="current-password" required value={f.password}
                  onChange={e => setF({ ...f, password: e.target.value })} /></label>
+        <label className="auth-show"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Show password</label>
         <div className="errmsg" role="alert">{err}</div>
         <button type="submit" id="lgOk" className="auth-submit" disabled={busy || !f.username || !f.password}>
           {busy ? <><Icon name="loader" className="spin" /> Signing in…</> : "Sign in"}</button>

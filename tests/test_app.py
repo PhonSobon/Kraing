@@ -304,7 +304,8 @@ def test_accounts_and_activity(people, chrome, site):
     g.get_by_role("button", name=re.compile("Add user")).first.click()
     form = g.locator("form").last
     form.locator("input").nth(0).fill(bopha)
-    form.locator("input[type=password], input[autocomplete=new-password]").first.fill(FIRST)
+    first = "Long#Pass9-" + "x" * 20                      # typed key by key: no field may cut a long password
+    form.get_by_label("First password").press_sequentially(first)
     form.locator("button[type=submit]").click()
     expect(g.locator("table")).to_contain_text(bopha)
 
@@ -322,10 +323,10 @@ def test_accounts_and_activity(people, chrome, site):
     b.wait_for_url("**/login?next=**")
     b.fill("#lgUser", bopha); b.fill("#lgPass", "wrong"); b.click("#lgOk")
     expect(b.locator("[role=alert]").first).to_contain_text(re.compile("wrong|incorrect|not right", re.I))
-    b.fill("#lgPass", FIRST); b.click("#lgOk")
+    b.fill("#lgPass", first); b.click("#lgOk")
     b.wait_for_url("**/change-password**")
-    for n, value in enumerate([FIRST, OWN, OWN]):
-        b.locator("form input").nth(n).fill(value)
+    for n, value in enumerate([first, OWN * 2, OWN * 2]):
+        b.locator("form input").nth(n).press_sequentially(value)
     b.locator("form button[type=submit]").click()
     b.wait_for_url(re.compile("/(tools|handwriting)"))
     hello = b.locator("dialog.connect-welcome")           # the first thing a new person sees

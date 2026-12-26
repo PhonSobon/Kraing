@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, changePassword } from "@/lib/api";
-import { isStrong, MAX_PASSWORD } from "@/lib/password";
+import { isStrong } from "@/lib/password";
 import { roleInfo } from "@/lib/roles";
 import { ConnectWelcome, LATER } from "./Connect";
 import { Icon } from "./Icon";
@@ -126,11 +126,11 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
       <label className="fld"><span>Current password</span>
         <input type="password" autoComplete="current-password" autoFocus value={f.current} onChange={e => setF({ ...f, current: e.target.value })} /></label>
       <label className="fld"><span>New password{me.role === "admin" && " (leave empty to keep it)"}</span>
-        <input type="password" autoComplete="new-password" maxLength={MAX_PASSWORD} value={f.next}
+        <input type="password" autoComplete="new-password" value={f.next}
                onChange={e => setF({ ...f, next: e.target.value })} /></label>
       {(f.next || me.role !== "admin") && <PasswordRules password={f.next} username={name} />}
       <label className="fld"><span>New password again</span>
-        <input type="password" autoComplete="new-password" maxLength={MAX_PASSWORD} value={f.again}
+        <input type="password" autoComplete="new-password" value={f.again}
                onChange={e => setF({ ...f, again: e.target.value })} /></label>
       <div className="errmsg">{err}</div>
       <div className="confirm-actions">
