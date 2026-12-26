@@ -186,7 +186,15 @@ def upload(p, *files, page=None):
 
 
 def draw_lines(g, texts=TEXTS):
-    box = g.locator("#canvas").bounding_box()
+    expect(g.locator("#pageState")).to_contain_text("lines")
+    box, same = None, 0
+    for _ in range(100):                                   # until the photo is on the screen and stands still
+        now = g.locator("#canvas").bounding_box()
+        same = same + 1 if now == box and now and abs(now["height"] / now["width"] - 1.3) < .02 else 0
+        box = now
+        if same > 5:
+            break
+        g.wait_for_timeout(100)
     k = box["width"] / 1000
     for n, text in enumerate(texts):
         y = box["y"] + (100 + n * 110) * k
