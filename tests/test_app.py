@@ -245,13 +245,12 @@ def connect(p):
 class Hub:
     """Hugging Face as the browser sees it. way: "basic" or "xet", the two ways a file is sent."""
     def __init__(self, p, way):
-        self.way, self.files, self.made, self.private, self.sent, self.got = way, {}, None, None, [], []
+        self.way, self.files, self.made, self.private, self.sent, self.commits = way, {}, None, None, [], []
         p.context.route(re.compile(r"https://([\w.-]+\.)?(huggingface\.co|hf\.co|amazonaws\.com)/"), self.answer)
 
     def answer(self, route):
         q = route.request
         u, body = urllib.parse.urlparse(q.url), None
-        self.got.append((q.method, u.path))
         cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Expose-Headers": "*"}
         def say(data, status=200, **h):
             route.fulfill(status=status, headers={**cors, "Content-Type": "application/json", **h}, body=data if isinstance(data, (str, bytes)) else json.dumps(data))
@@ -260,7 +259,7 @@ class Hub:
         if u.path == "/api/whoami-v2":
             return say({"name": "tester", "type": "user", "id": "1", "auth": {"accessToken": {"role": "write"}}}) if q.headers.get("authorization") == "Bearer hf_" + "a" * 20 else say({"error": "bad"}, 401)
         if u.path == "/api/repos/create":
-            body = json.loads(q.post_data); self.made, self.private = body["name"], body.get("private", body.get("visibility") == "private")
+            body = json.loads(q.post_data); assert self.made is None; self.made, self.private = body["name"], body.get("private", body.get("visibility") == "private")
             return say({"url": "https://huggingface.co/datasets/tester/x", "id": "1"})
         if u.path.endswith("/preupload/main"):
             return say({"files": [{"path": f["path"], "uploadMode": "lfs" if f["path"].endswith(".parquet") else "regular"} for f in json.loads(q.post_data)["files"]]})
@@ -274,12 +273,25 @@ class Hub:
             self.sent.append(q.post_data_buffer)
             return say({}, 404) if q.method == "GET" else say({"was_inserted": True, "result": 1})
         if "/commit/" in u.path:
-            for line in filter(None, q.post_data.split("\n")):
-                o = json.loads(line)
-                if o["key"] in ("file", "lfsFile"):
-                    self.files[o["value"]["path"]] = o["value"]
+            lines = [json.loads(x) for x in q.post_data.split("\n") if x]
+            self.commits.append(lines[0]["value"].get("parentCommit"))
+            for o in lines[1:]:
+                assert o["key"] in ("file", "lfsFile"), "a push never deletes"
+                v = o["value"]
+                self.files[v["path"]] = base64.b64decode(v["content"]) if o["key"] == "file" else next((b for b in self.sent if b and hashlib.sha256(b).hexdigest() == v["oid"]), b"?" * int(v["size"]))
             return say({"commitOid": "abc", "commitUrl": "https://huggingface.co/c", "hookOutput": ""})
+        if self.made and "/revision/" in u.path:
+            return say({"_id": "1", "id": self.made, "private": self.private, "sha": f"{len(self.commits):040d}", "downloads": 0, "likes": 0, "gated": False, "lastModified": "2026-12-27T00:00:00.000Z"})
+        if self.made and "/tree/" in u.path:
+            return say([{"type": "file", "path": n, "size": len(b), "oid": "x"} for n, b in self.files.items()])
+        if self.made and "/resolve/" in u.path:
+            data, part = self.files[u.path.split("/resolve/")[1].split("/", 1)[1]], re.match(r"bytes=(\d+)-(\d+)", q.headers.get("range", ""))
+            a, b = (int(part[1]), min(int(part[2]) + 1, len(data))) if part else (0, len(data))
+            return say(data[a:b], 206 if part else 200, **{"Content-Range": f"bytes {a}-{b - 1}/{len(data)}", "ETag": '"x"', "Content-Type": "application/octet-stream"})
         return say({"error": "Repository not found"}, 404)
+
+    def rows(self):
+        return [r for n in sorted(self.files) if n.endswith(".parquet") for r in pq.read_table(io.BytesIO(self.files[n])).to_pylist()]
 
 
 # ---------- tests ----------
@@ -435,18 +447,52 @@ def test_hub_push(people, way):
     expect(g.locator("#hubTokenError")).to_be_visible()
     g.fill("#hubToken", "hf_" + "a" * 20); g.click("#hubTokenSave")
     expect(g.locator("#hubForm")).to_be_visible()
+    assert g.locator("#hubRepo").input_value() == "tester/"       # the person writes the name
     g.fill("#hubRepo", "tester/khmer-lines")
     g.click("#hubPush")
     expect(g.locator("#hubDone")).to_be_visible(timeout=60_000)
-    assert hub.private is True and "tester" in str(hub.made) + "tester"
-    data = [n for n in hub.files if n.endswith(".parquet")]
-    assert len(data) == 1 and hub.sent
-    readme = base64.b64decode(hub.files["README.md"]["content"]).decode()
-    assert "Khmer Handwriting Lines" in readme and "1.jpg" not in readme
-    if way == "basic":
-        t = pq.read_table(io.BytesIO(hub.sent[0])).to_pylist()
-        assert [r["text"] for r in t] == TEXTS and Image.open(io.BytesIO(t[0]["image"]["bytes"])).width > 300
-        assert hub.files[data[0]]["oid"] == hashlib.sha256(hub.sent[0]).hexdigest()
+    expect(g.locator("#hubDoneText")).to_contain_text("The dataset has 3 lines in 1 Parquet file now. 1 page removed from this browser.")
+    assert hub.private is True and set(hub.files) == {"README.md", "kraing.json", "data/train-00000.parquet"} and hub.sent
+    readme = hub.files["README.md"].decode()
+    assert "Khmer Handwriting Lines" in readme and "1.jpg" not in readme and "| `train` | 3 |" in readme
+    if way == "xet":
+        a.errors[:] = [e for e in a.errors if "401" not in e and "404" not in e]
+        return
+    t = hub.rows()
+    assert [r["text"] for r in t] == TEXTS and Image.open(io.BytesIO(t[0]["image"]["bytes"])).width > 300
+
+    # the space is free again, and the next push goes into the same file
+    with g.expect_navigation():
+        g.locator("#hubDone button").click()
+    expect(g.locator("#uploadDialog")).to_be_visible()
+    expect(g.locator("#list button")).to_have_count(0)
+
+    def review(name, texts, mark):
+        upload(a, (name, photo(texts, mark)))
+        g.locator("#list button").last.click()
+        draw_lines(g, texts)
+        g.click("#btnReview")
+        expect(g.locator("#progressText")).to_contain_text(re.compile("[1-9] of . pages? reviewed"))
+
+    def push(says, remove=True):
+        g.click("#btnHub")
+        expect(g.locator("#hubForm")).to_be_visible()
+        expect(g.locator("#hubRepo")).to_have_value("tester/khmer-lines")
+        g.locator("#hubRemove").set_checked(remove)
+        g.click("#hubPush")
+        expect(g.locator("#hubDone")).to_be_visible(timeout=60_000)
+        expect(g.locator("#hubDoneText")).to_contain_text(says)
+
+    review("2.jpg", TEXTS[:2], 7)
+    push("The dataset has 5 lines in 1 Parquet file now.", remove=False)
+    g.keyboard.press("Escape")
+    assert [r["text"] for r in hub.rows()] == TEXTS + TEXTS[:2] and set(hub.files) == {"README.md", "kraing.json", "data/train-00000.parquet"}
+    assert hub.commits[1] == f"{1:040d}"                   # refused by Hugging Face if somebody else pushed meanwhile
+    push("Nothing new to add")                             # the same page again: not twice in the dataset, but the space is freed
+    assert len(hub.commits) == 2 and len(hub.rows()) == 5
+    with g.expect_navigation():
+        g.locator("#hubDone button").click()
+    expect(g.locator("#list button")).to_have_count(0)
     a.errors[:] = [e for e in a.errors if "401" not in e and "404" not in e]
 
 
@@ -499,7 +545,7 @@ def test_speech(people):
     ask = connect(a)
     a.go("/speech")
     g.locator(".speech-drop").wait_for()
-    g.set_input_files("#speechFiles", [payload("My talk.wav", talk()), payload("notes.txt", b"x")])
+    g.set_input_files("#speechFiles", [payload("My talk.wav", talk(32)), payload("notes.txt", b"x")])
     expect(g.locator(".speech-list li")).to_have_count(1)
     g.click(".speech-list a")
     boxes = g.locator(".clips textarea")
@@ -548,10 +594,28 @@ def test_speech(people):
     g.locator("dialog[open] input[type=password]").fill("hf_" + "a" * 20)
     g.locator("dialog[open] button[type=submit]").click()
     g.locator("dialog[open] input[type=radio]").first.wait_for()
+    g.get_by_label("Dataset name").fill("tester/my-speech")
     g.locator("dialog[open] button[type=submit]").click()
     expect(g.locator("dialog[open]")).to_contain_text("Pushed privately", timeout=60_000)
-    t = pq.read_table(io.BytesIO(hub.sent[0])).to_pylist()
+    t = hub.rows()
     assert [x["text"] for x in t] == ["សួស្តី", "អរគុន"] and t[0]["audio"]["bytes"][:4] == b"RIFF"
+    g.locator("dialog[open] button", has_text="Close").click()
+    left = many - 2
+    if left:                                               # the other clips of the recording are not finished
+        expect(g.locator(".speech-list")).to_contain_text(f"0 of {left} clip")
+        g.click(".speech-list a")
+        for n in range(2, many):
+            boxes.nth(n).fill(f"ខ្មែរ {n}")
+        expect(g.locator(".save-state")).to_contain_text("All changes saved", timeout=10_000)
+        g.wait_for_timeout(1200)
+        a.go("/speech?open=push")
+        g.locator("dialog[open] input[type=radio]").first.wait_for()
+        expect(g.get_by_label("Dataset name")).to_have_value("tester/my-speech")
+        g.locator("dialog[open] button[type=submit]").click()
+        expect(g.locator("dialog[open]")).to_contain_text(f"The dataset has {many} clips in 1 Parquet file now", timeout=60_000)
+        g.locator("dialog[open] button", has_text="Close").click()
+        assert len(hub.rows()) == many
+    expect(g.locator(".speech-list")).to_have_count(0)     # everything is on Hugging Face: the space is free
     a.errors[:] = [e for e in a.errors if "404" not in e]
 
 

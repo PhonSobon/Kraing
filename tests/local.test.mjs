@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { card, checkName, Builder } from '../local/hub.js'
+import { parquetMetadataAsync, parquetReadObjects } from 'hyparquet'
+import { Builder, card, checkName, Dataset } from '../local/hub.js'
 import { md5, splitOf } from '../local/md5.js'
 import { keyOf } from '../local/password.js'
 import { cleanLines } from '../local/pages.js'
@@ -51,16 +52,52 @@ test('recordings are cut in the pauses', () => {
   const w = wav(new Float32Array(16000).fill(0.5), 0.25, 0.75)
   assert.equal(w.length, 44 + 16000)
 })
+const ROW = (k, size = 10) => ({ group: 'p' + k, digest: 'd' + k, bytes: new Uint8Array(size).fill(k), path: `${k}.png`, text: k ? 'ខ្មែរ' + k : 'abc', page: 'p' + k })
+/** The dataset as the next push finds it. */
+async function next(d) {
+  const o = new Dataset('me/x', 'image', ['text', 'page']), { path, blob } = d.files.at(-1), meta = await parquetMetadataAsync(buffer(blob)), end = blob.size - 8 - meta.metadata_length
+  o.found = { sha: 'a' }; o.files = d.index; o.last = { n: Number(path.slice(11, 16)), path, size: blob.size, read: async () => ({ meta, end, bytes: blob.slice(0, end) }) }
+  for (const f of Object.values(o.files)) for (const g of f.groups) o.held.set(...g.split(':'))
+  return o
+}
+const buffer = (blob) => ({ byteLength: blob.size, slice: (a, b) => blob.slice(a, b).arrayBuffer() })
+const rowsOf = async (f) => parquetReadObjects({ file: buffer(f.blob), utf8: false })
+test('every push adds to the last file until it is full', async () => {
+  let dataset = new Dataset('me/x', 'image', ['text', 'page']), d
+  for (const [first, last] of [[0, 9], [10, 39], [40, 41]]) {
+    const b = new Builder(dataset, 1e6)
+    for (let k = first; k <= last; k++) { await b.add(ROW(k)); await b.add({ ...ROW(k), path: 'second' }) }
+    d = await b.finish()
+    assert.deepEqual(d.files.map((f) => f.path), ['data/train-00000.parquet'])
+    assert.equal(d.all, 2 * (last + 1)); assert.equal(d.lines, 2 * (last - first + 1)); assert.equal(d.pages, last + 1)
+    dataset = await next(d)
+  }
+  const rows = await rowsOf(d.files[0])
+  assert.deepEqual(rows.map((r) => r.page), Array.from({ length: 84 }, (_, i) => 'p' + (i >> 1)))
+  assert.deepEqual([...rows[80].image.bytes], Array(10).fill(40)); assert.equal(rows[83].text, 'ខ្មែរ41')
+  assert.deepEqual([dataset.has('p3', 'd3'), dataset.has('p3', 'x'), dataset.has('p99', 'x')], ['same', 'changed', 'new'])
+  // the file gets full: the next pages go to the next files, and no page is cut in two
+  const b = new Builder(dataset, 30000)
+  for (let k = 50; k < 60; k++) { await b.add(ROW(k, 8000)); await b.add(ROW(k, 8000)) }
+  d = await b.finish()
+  assert.deepEqual(d.files.map((f) => f.path), [0, 1, 2, 3, 4].map((n) => `data/train-0000${n}.parquet`))
+  assert.equal(d.files.reduce((a, f) => a + f.rows, 0), 104); assert.equal(d.all, 104)
+  assert.equal(new Set(d.files.flatMap((f) => d.index[f.path].groups)).size, 52)
+  assert.equal((await rowsOf(d.files[0])).length, d.files[0].rows)
+  // a full last file is not touched
+  const full = await next(d); full.last.read = undefined
+  const c = new Builder(full, 30000); await c.add(ROW(70))
+  assert.deepEqual((await c.finish()).files.map((f) => [f.path, f.rows]), [['data/train-00005.parquet', 1]])
+})
 test('the README keeps the words of the person', async () => {
-  const b = new Builder('image', ['text', 'page'])
-  for (const [k, split] of ['train', 'train', 'test'].entries()) await b.add({ split, group: 'p' + k, bytes: new Uint8Array([k, 1]), path: `${k}.png`, text: k ? 'ខ្មែរ' : 'abc', page: 'p' + k })
-  const d = b.finish(1), first = card({ ...d, repo: 'me/x' })
-  assert.deepEqual(d.files.map((f) => f.path), ['data/train-00000-of-00001.parquet', 'data/test-00000-of-00001.parquet'])
+  const b = new Builder(new Dataset('me/x', 'image', ['text', 'page']))
+  for (const k of [0, 1, 1]) await b.add(ROW(k))
+  const d = await b.finish(1), first = card(d)
   assert.equal(d.notes.length, 3)
-  assert.match(first, /size_categories:\n- n<1K\nconfigs:\n- config_name: default\n {2}data_files:\n {2}- split: train\n {4}path: data\/train-\*\n {2}- split: test/)
-  const mine = first.replace('## Use', '## My own words\n\n## Use').replace('pretty_name: Khmer Handwriting Lines', 'pretty_name: Mine\nlicense: mit')
-  const next = card({ ...d, repo: 'me/x', lines: 5000, splits: { train: 5000 } }, mine)
-  assert.ok(next.includes('My own words') && next.includes('license: mit') && next.includes('1K<n<10K') && !next.includes('split: test') && next.match(/size_categories/g).length === 1)
-  await assert.rejects(b.add({ split: 'test', group: 'p0', bytes: new Uint8Array(1), path: '', text: '', page: 'p0' }))
+  assert.match(first, /size_categories:\n- n<1K\nconfigs:\n- config_name: default\n {2}data_files:\n {2}- split: train\n {4}path: data\/train-\*\n---/)
+  assert.ok(first.includes('Pages: **2**') && first.includes('| `train` | 3 |'))
+  const mine = first.replace('## Use', '## My own words\n\n## Use').replace('pretty_name: Khmer Handwriting Lines', 'pretty_name: Mine\nlicense: mit\ndataset_info:\n  splits:\n  - name: train')
+  const later = card({ ...d, all: 5000, splits: { train: 5000 }, pages: null }, mine)
+  assert.ok(later.includes('My own words') && later.includes('license: mit') && later.includes('1K<n<10K') && !later.includes('dataset_info') && !later.includes('Pages: **') && later.match(/size_categories/g).length === 1)
 })
 test('the key of a password', async () => assert.equal((await keyOf('Chief#Key12', 'cd'.repeat(16))).length, 64))

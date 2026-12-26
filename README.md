@@ -62,9 +62,9 @@ If both have the same page, the version that was changed last stays.
 |---|---|
 | Handwriting, **Export** | `lines/images/*.png` with `lines/labels.jsonl`, `pages.jsonl`, `paddle_det/Label.txt` |
 | Speech, **Export** | `<recording>/wavs/*.wav` (16 kHz, mono) and `<recording>/metadata.json` |
-| **Push to Hugging Face** | Parquet files and a README, in a private dataset unless you choose public |
+| **Push to Hugging Face** | Adds your finished work to the dataset you name: `data/train-00000.parquet` until it has 250 MB, then `train-00001.parquet`, and so on. Then removes it from the browser, to free the space |
 
-All lines of a page, and all clips of a recording, are in the same split (80% train, 10% validation, 10% test).
+A push never deletes anything in the dataset and never adds the same page or clip twice. Everything goes into `train`. The ZIP export marks each page and recording as train, validation or test (80/10/10).
 
 ## Administrator
 

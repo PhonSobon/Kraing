@@ -125,7 +125,7 @@ function renderList() {
   }
   ol.replaceChildren(frag);
   $("listEmpty").hidden = list.length > 0;
-  $("listEmpty").textContent = $("search").value.trim() ? "No page matches this search." : "No pages here.";
+  $("listEmpty").textContent = $("search").value.trim() ? "No page matches this search." : items.length ? "No pages here." : "No pages in this browser. Click Upload to add photos, or to open your work file.";
   ol.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
 }
 
@@ -278,7 +278,9 @@ async function showDrafted() {
   if (ink || !ann || isDirty()) return;
   if (!item(current)) {
     const next = items.find((i) => i.status === "auto") || items[0];
-    if (next) await open(next.id);
+    if (next) return open(next.id);
+    if ($("hubDialog").open) $("hubDialog").addEventListener("close", () => location.reload(), { once: true });      // the last page went to Hugging Face
+    else location.reload();
     return;
   }
   const now = await api("GET", "api/annotation/" + enc(current));
@@ -609,7 +611,7 @@ async function hubCheck() {
     $("hubReady").textContent = h.ready.lines
       ? `Signed in as ${h.name}. Ready to push: ${plural(h.ready.lines, "line")} from ${plural(h.ready.pages, "reviewed page")}.`
       : `Signed in as ${h.name}. Nothing to push yet: mark at least one page as reviewed first.`;
-    if (!$("hubRepo").value) $("hubRepo").value = h.name + "/khmer-handwriting-lines";
+    if (!$("hubRepo").value) $("hubRepo").value = h.repo || h.name + "/";
     $("hubPush").dataset.empty = h.ready.lines ? "" : "1";
     hubSync();
     hubStep("hubForm");
@@ -667,7 +669,9 @@ $("hubCheck").onclick = async () => {
   b.textContent = "Checking…";
   try {
     const r = await api("POST", "api/hub/check", { repo_id: $("hubRepo").value });
-    $("hubCheckText").textContent = `Ready to push: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}, ${plural(r.files, "Parquet file")}, ${(r.bytes / 1e6).toFixed(1)} MB. Every line was read back correctly.`;
+    $("hubCheckText").textContent = r.lines
+      ? `Ready to add: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}, into ${r.files.map((f) => f.split("/").pop()).join(" and ")} (${(r.bytes / 1e6).toFixed(1)} MB after the push).`
+      : "Nothing new to add to this dataset.";
     $("hubNotes").replaceChildren(...r.notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
     $("hubReadme").textContent = r.readme;
     $("hubChecked").hidden = false;
@@ -684,7 +688,7 @@ $("hubForm").onsubmit = async (e) => {
   e.preventDefault();
   const b = $("hubPush");
   if (b.disabled) return;
-  const body = { repo_id: $("hubRepo").value, private: !isPublic(), confirm_public: isPublic() && $("hubConsent").checked };
+  const body = { repo_id: $("hubRepo").value, private: !isPublic(), confirm_public: isPublic() && $("hubConsent").checked, keep: !$("hubRemove").checked };
   $("hubError").hidden = true;
   b.disabled = true;
   b.dataset.busy = "1";
@@ -692,7 +696,7 @@ $("hubForm").onsubmit = async (e) => {
   b.textContent = "Uploading…";
   try {
     const r = await api("POST", "api/hub/push", body);
-    $("hubDoneText").textContent = `${r.private ? "Pushed privately" : "Published"}: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}.`;
+    $("hubDoneText").textContent = `${!r.lines ? "Nothing new to add" : r.private ? "Pushed privately" : "Published"}: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}. The dataset has ${plural(r.all, "line")} in ${plural(r.files, "Parquet file")} now.${r.removed ? ` ${plural(r.removed, "page")} removed from this browser.` : ""}`;
     $("hubLink").href = r.url;
     $("hubLink").textContent = r.url;
     hubStep("hubDone");

@@ -187,16 +187,17 @@
       <label class="choice"><input type="radio" name="vis" value="public"> Public: anyone can see and download it</label>
     </fieldset>
     <label class="choice warn" id="hubConsentRow" hidden><input type="checkbox" id="hubConsent"> The writers agreed, or I have the right, to publish this handwriting. Other people may keep copies even if I delete it later.</label>
-    <p class="hint">Uploads the line images and their text as Parquet files, with a README. Full page photos and their file names stay in this browser.</p>
+    <label class="choice"><input type="checkbox" id="hubRemove" checked> After the push, remove these pages from this browser to free the space</label>
+    <p class="hint">New lines are added to the last Parquet file of the dataset. At 250 MB the next file begins. Full page photos and file names are not uploaded.</p>
     <div class="checked" id="hubChecked" role="status" hidden>
       <p><b id="hubCheckText"></b></p>
       <ul id="hubNotes"></ul>
-      <details><summary>README of a new dataset</summary><pre id="hubReadme"></pre></details>
+      <details><summary>README</summary><pre id="hubReadme"></pre></details>
     </div>
     <p class="fail" id="hubError" role="alert" hidden></p>
     <div class="dialog-actions">
       <button type="button" class="ghost" data-close>Cancel</button>
-      <button type="button" class="btn" id="hubCheck" title="Build the files and check them. Uploads nothing.">Check first</button>
+      <button type="button" class="btn" id="hubCheck" title="Make the files and check them. Uploads nothing.">Check first</button>
       <button class="btn primary" id="hubPush">Push privately</button>
     </div>
   </form>

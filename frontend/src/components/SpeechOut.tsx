@@ -2,8 +2,7 @@
 // The windows Export and Push to Hugging Face of Speech. The files are made in this browser.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { count } from "@/lib/format";
-import { report, saveFile, today } from "../../../local/db.js";
-import { splitOf } from "../../../local/md5.js";
+import { info, report, saveFile, today } from "../../../local/db.js";
 import * as speech from "../../../local/speech.js";
 import { saveSpeech, workName } from "../../../local/work.js";
 import { ZipWriter } from "../../../local/zip.js";
@@ -50,10 +49,11 @@ export function SpeechExport({ rows, onClose }: { rows: Row[]; onClose: () => vo
 export function SpeechPush({ rows, onClose }: { rows: Row[]; onClose: () => void }) {
   const [who, setWho] = useState<{ signed_in: boolean; name?: string; reason?: string } | null>(null);
   const [token, setToken] = useState(""), [repo, setRepo] = useState(""), [open, setOpen] = useState(false), [sure, setSure] = useState(false);
-  const [step, setStep] = useState(""), [err, setErr] = useState(""), [done, setDone] = useState<{ url: string; lines: number } | null>(null);
+  const [step, setStep] = useState(""), [err, setErr] = useState(""), [done, setDone] = useState<{ url: string; lines: number; all: number; files: number; changed: number } | null>(null);
+  const [remove, setRemove] = useState(true);
   const hub = () => import("../../../local/hub.js") as Promise<any>;
   const written = rows.reduce((n, r) => n + r.written, 0);
-  const check = async () => { const s = await (await hub()).status(); setWho(s); if (s.signed_in) setRepo(r => r || `${s.name}/khmer-speech-clips`); };
+  const check = async () => { const s = await (await hub()).status(); setWho(s); if (s.signed_in) { const before = await info.get("hub-speech"); setRepo(r => r || before || `${s.name}/`); } };
   useEffect(() => { check().catch(e => setErr(e.message)); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (e: FormEvent) => {
@@ -64,19 +64,16 @@ export function SpeechPush({ rows, onClose }: { rows: Row[]; onClose: () => void
   const push = async (e: FormEvent) => {
     e.preventDefault(); setErr(""); setStep("Working…");
     try {
-      const h = await hub(); h.checkName(repo);
-      const b = new h.Builder("audio", ["text", "recording"]);
-      await speech.eachClip(rows.map(r => r.id), ({ recording: r, segment: s, name, bytes }: any) =>
-        b.add({ split: splitOf(r.id), group: r.id, bytes, path: `${r.id}${name.slice(-9)}`, text: s.text.trim(), recording: r.id }), (n: number, all: number) => setStep(`Recording ${n} of ${all}`));
-      setStep("Sending to Hugging Face…");
-      const r = await h.push(b.finish(), { repo, isPrivate: !open, confirmed: sure });
-      report("speech.push", r.lines); setDone(r);
+      const r = await speech.push(repo, { isPrivate: !open, confirmed: sure, keep: !remove }, setStep);
+      if (r.lines) report("speech.push", r.lines);
+      setDone(r);
     } catch (x: any) { setErr(x.message); }
     setStep("");
   };
 
   return <Window title="Push to Hugging Face" onClose={onClose}>
-    {done ? <><p>{open ? "Published" : "Pushed privately"}: {count(done.lines, "clip")}. <a href={done.url} target="_blank" rel="noopener noreferrer">Open the dataset</a></p>
+    {done ? <><p>{!done.lines ? "Nothing new to add" : open ? "Published" : "Pushed privately"}: {count(done.lines, "clip")}. The dataset has {count(done.all, "clip")} in {count(done.files, "Parquet file")} now. <a href={done.url} target="_blank" rel="noopener noreferrer">Open the dataset</a></p>
+      {!!done.changed && <p>{count(done.changed, "clip")} with another text than before stayed here: the dataset keeps the first version.</p>}
       <div className="confirm-actions"><button type="button" onClick={onClose}>Close</button></div></>
     : who && !who.signed_in ? <form onSubmit={save}>
       <p>{who.reason}</p>
@@ -91,6 +88,8 @@ export function SpeechPush({ rows, onClose }: { rows: Row[]; onClose: () => void
       <label className="pick"><input type="radio" name="vis" checked={!open} onChange={() => setOpen(false)} /> Private: only you and people you add</label>
       <label className="pick"><input type="radio" name="vis" checked={open} onChange={() => setOpen(true)} /> Public: anyone can see and download it</label>
       {open && <label className="pick"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /> The speakers agreed, or I have the right, to publish these recordings. Other people may keep copies even if I delete it later.</label>}
+      <label className="pick"><input type="checkbox" checked={remove} onChange={e => setRemove(e.target.checked)} /> After the push, remove finished recordings from this browser to free the space</label>
+      <p className="muted">New clips are added to the last Parquet file of the dataset. At 250 MB the next file begins. In a recording that is not finished, the pushed clips are left out.</p>
       <div className="errmsg" role="alert">{err}</div>
       <div className="confirm-actions"><span className="muted" role="status">{step}</span><button type="button" className="sec" onClick={onClose}>Cancel</button>
         <button type="submit" disabled={!!step || !who || !written || (open && !sure)}>{open ? "Publish to everyone" : "Push privately"}</button></div>

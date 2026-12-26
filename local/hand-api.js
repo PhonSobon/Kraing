@@ -55,19 +55,20 @@ const ROUTES = {
     return r ? { pages: r.pages, lines: r.lines, name: r.name } : { lines: 0 }
   }),
   'POST api/work': () => alone(async () => { const name = workName('handwriting'); saveFile(await savePages(counting('Saving page')), name); return { name } }),
-  'GET api/hub': async () => ({ ...(await (await around()).status()), ready: await dataset.ready() }),
+  'GET api/hub': async () => ({ ...(await (await around()).status()), ready: await dataset.ready(), repo: await info.get('hub-hand') }),
   'POST api/hub/token': async (_, q, body) => { await (await around()).saveToken(body.token); return {} },
   'POST api/hub/check': (_, q, body) => alone(async () => {
-    const hub = await around(), repo = hub.checkName(body.repo_id), d = await cutting(() => dataset.prepare(counting('Cutting lines, page')))
-    return { lines: d.lines, pages: d.pages, files: d.files.length, bytes: d.bytes, notes: d.notes, readme: hub.card({ ...d, repo }) }
+    const hub = await around(), d = await cutting(() => dataset.prepare(hub.checkName(body.repo_id), counting('Cutting lines, page')))
+    return { lines: d.lines, pages: d.added, files: d.files.map((f) => f.path), bytes: d.bytes, notes: d.notes, readme: hub.card(d, d.dataset.readme) }
   }),
   'POST api/hub/push': (_, q, body) => alone(async () => {
-    const hub = await around(); hub.checkName(body.repo_id)
-    const d = await cutting(() => dataset.prepare(counting('Cutting lines, page')))
+    const hub = await around(), repo = hub.checkName(body.repo_id)
+    const d = await cutting(() => dataset.prepare(repo, counting('Cutting lines, page')))
     step('Sending to Hugging Face…')
-    const r = await hub.push(d, { repo: body.repo_id, isPrivate: body.private !== false, confirmed: body.confirm_public === true })
-    report('hand.push', r.lines)
-    return r
+    const r = await hub.push(d, { isPrivate: body.private !== false, confirmed: body.confirm_public === true })
+    await info.set('hub-hand', repo)
+    if (r.lines) report('hand.push', r.lines)
+    return { ...r, pages: d.added, removed: body.keep === true ? 0 : await pages.forget(d.done) }
   }),
 }
 export async function local(method, url, body) {

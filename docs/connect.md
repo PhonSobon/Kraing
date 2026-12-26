@@ -35,6 +35,7 @@ ChatGPT may also work with the same address (`/mcp`), but this was not tested.
 1. Make a free account at [huggingface.co](https://huggingface.co).
 2. Make a token of the type **Write** at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens).
 3. In Kraing, click **Push to Hugging Face** and paste the token.
+4. Write the dataset name, for example `your-name/khmer-handwriting`. Use the same name every time: new work is added to it.
 
 The token is saved in your browser and is sent to Hugging Face only. New datasets are private unless you choose public.
-Kraing changes only datasets it made. In the README of a dataset it changes only the numbers, so you can write your own words there.
+Kraing adds only to datasets with the same columns, and refuses all others. In the README of a dataset it changes only the numbers, so you can write your own words there.

@@ -87,8 +87,12 @@ export const moveOut = async (id, folder) => {
 }
 export const bringBack = async (id) => { await update(id, null, () => ({ moved: undefined })); return { id } }
 
-/** Removes pages with their photos from this browser. */
-export const forget = (ids) => inside(['pages', 'photos'], 'readwrite', async (s) => { for (const id of ids) { s.pages.delete(id); s.photos.delete(id) } }).then(() => changed('pages'))
+/** Removes pages [{ id, rev }] with their photos from this browser. A page that changed meanwhile stays. -> how many */
+export const forget = (list) => inside(['pages', 'photos'], 'readwrite', async (s, get) => {
+  let many = 0
+  for (const { id, rev } of list) { const p = await get(s.pages.get(id)); if (p?.rev === rev) { s.pages.delete(id); s.photos.delete(id); many++ } }
+  return many
+}).then((many) => { changed('pages', true); return many })
 
 /** Adds photos one by one, without adding the same photo twice. */
 export class Adder {

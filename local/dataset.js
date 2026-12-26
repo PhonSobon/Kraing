@@ -45,24 +45,37 @@ export async function exportZip(alsoDrafts, progress) {
 }
 
 let last = { key: '', made: null }
-/** Makes the Parquet files. The next call gets the same files if no page changed. */
-export async function prepare(progress) {
-  const { Builder } = await import('./hub.js'), list = await reviewed(), key = JSON.stringify(list.map((p) => [p.id, p.rev]))
-  if (last.key === key) return last.made
+/** Makes the Parquet files that a push of the reviewed pages to this dataset needs. The next call gets the same files if nothing changed.
+ * `done`: the pages that are on Hugging Face after the push. */
+export async function prepare(repo, progress) {
+  const { Builder, Dataset } = await import('./hub.js'), list = await reviewed()
   if (!list.length) throw new Problem('There are no reviewed lines yet. Mark at least one page as reviewed first.')
+  const dataset = await Dataset.open(repo, 'image', ['text', 'page']), key = JSON.stringify([dataset.name, dataset.found?.sha, list.map((p) => [p.id, p.rev])])
+  if (last.key === key) return last.made
   last = { key: '', made: null }
-  const b = new Builder('image', ['text', 'page'])
-  let unsure = 0, done = 0
-  await cutAll(list, (p) => pages.photo(p.id), async (p, images) => {
-    const page = (await sha256(p.id)).slice(0, 16), split = splitOf(p.id)
+  const b = new Builder(dataset), done = [], todo = []
+  let unsure = 0, n = 0, same = 0, changed = 0
+  for (const p of list) {
+    p.code = p.hash.slice(0, 16)
+    p.digest = (await sha256(JSON.stringify(p.lines.filter((l) => l.text.trim()).map((l) => [l.bbox, l.text.trim(), !!l.plain, l.marks ?? []])))).slice(0, 8)
+    const is = dataset.has(p.code, p.digest)
+    if (is === 'new') todo.push(p)
+    else if (is === 'same') { same++; done.push({ id: p.id, rev: p.rev }) } else changed++
+  }
+  if (todo.length) await cutAll(todo, (p) => pages.photo(p.id), async (p, images) => {
+    let some = false
     for (const [i, l] of p.lines.entries()) {
       if (!l.text.trim() || !images[i]) continue
-      await b.add({ split, group: page, bytes: images[i], path: `${page}_${String(i + 1).padStart(3, '0')}.png`, text: l.text.trim(), page })
-      unsure += !!l.uncertain
+      await b.add({ group: p.code, digest: p.digest, bytes: images[i], path: `${p.code}_${String(i + 1).padStart(3, '0')}.png`, text: l.text.trim(), page: p.code })
+      unsure += !!l.uncertain; some = true
     }
-    progress(++done, list.length)
+    if (some) done.push({ id: p.id, rev: p.rev })
+    progress(++n, todo.length)
   })
-  last = { key, made: b.finish(unsure) }
+  const made = await b.finish(unsure)
+  if (same) made.notes.push(`${plural(same, 'page')} of these ${same === 1 ? 'is' : 'are'} in the dataset already and will not be added again.`)
+  if (changed) made.notes.push(`${plural(changed, 'page')} ${changed === 1 ? 'was' : 'were'} pushed before with another text. The dataset keeps the first version, and the page stays here.`)
+  last = { key, made: { ...made, done, added: done.length - same } }
   return last.made
 }
 export { plural }

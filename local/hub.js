@@ -1,13 +1,17 @@
-/** Datasets for Hugging Face: Parquet files and a README, made and sent by this browser.
- * The token stays in this browser and goes to Hugging Face only. */
+/** Datasets for Hugging Face, made and sent by this browser. The token stays in this browser and goes to Hugging Face only.
+ *
+ * Every push adds to the dataset: the new rows go to the end of the last file, data/train-00000.parquet, until it has FULL
+ * bytes; then data/train-00001.parquet begins. Nothing in the dataset is ever deleted.
+ * kraing.json in the dataset says which pages or clips each file holds, so that nothing is pushed twice. */
 import { commit, createRepo, datasetInfo, downloadFile, listFiles, whoAmI } from '@huggingface/hub'
-import { parquetMetadata } from 'hyparquet'
+import { parquetMetadataAsync } from 'hyparquet'
 import { ByteWriter, ParquetWriter } from 'hyparquet-writer'
-import { info, Problem } from './db.js'
+import { info, Problem, sha256 } from './db.js'
 
-export const MARK = 'khmer-hw-annotator'        // tag on datasets this tool made; it never overwrites any other
-const PARTS = { train: 'train', val: 'validation', test: 'test' }
-const SHARD = 150e6, ROWS = 100                 // bytes per Parquet file; rows per group, so that the dataset viewer can page
+export const MARK = 'khmer-hw-annotator'        // tag on datasets this tool made
+const INDEX = 'kraing.json'
+export const FULL = 250e6                       // bytes of one Parquet file
+const ROWS = 100                                // rows per group, so that the dataset viewer can page
 const STATS = ['<!-- numbers: written by the tool on every push -->', '<!-- end of numbers -->']
 
 const explain = (e) => {
@@ -15,6 +19,7 @@ const explain = (e) => {
   const code = e?.statusCode
   return new Problem(code === 401 ? 'Hugging Face did not accept your token. Paste a new token key'
     : code === 403 ? 'Your Hugging Face token cannot write there. Use a token with write access to this account.'
+    : code === 412 || code === 409 ? 'Somebody else changed this dataset at the same moment. Your work is still here. Push again.'
     : code === 429 ? 'Hugging Face is limiting requests. Wait a few minutes and push again.'
     : code ? `Hugging Face answered with error ${code}: ${String(e.message).replace(/hf_\w+/g, 'hf_***').slice(0, 300)}` : 'Could not reach Hugging Face. Check your internet connection.')
 }
@@ -37,61 +42,127 @@ export async function saveToken(token) {
   await info.set('hub-token', token)
 }
 
-// ---------- the files ----------
+// ---------- the dataset as it is now ----------
+const buffer = (blob) => ({ byteLength: blob.size, slice: (a, b) => blob.slice(a, b).arrayBuffer() })
+const footer = (blob) => parquetMetadataAsync(buffer(blob))
 const text = (name) => ({ name, type: 'BYTE_ARRAY', converted_type: 'UTF8', repetition_type: 'OPTIONAL' })
-/** Collects rows { split: train|val|test, group, bytes, path, text, ... } into Parquet files. kind: "image" or "audio". */
+const schemaOf = (kind, columns) => [{ name: 'root', num_children: 1 + columns.length }, { name: kind, num_children: 2, repetition_type: 'OPTIONAL' },
+  { name: 'bytes', type: 'BYTE_ARRAY', repetition_type: 'OPTIONAL' }, text('path'), ...columns.map(text)]
+const shape = (schema) => JSON.stringify(schema.map((e, i) => (i ? [e.name, e.type ?? null, e.num_children || 0, e.type ? e.repetition_type : null] : [e.num_children])))
+const token = async () => { const t = await info.get('hub-token'); if (!t) throw new Problem('Paste your Hugging Face token key first.'); return t }
+
+/** What a push adds to. For a dataset that does not exist yet: an empty one. */
+export class Dataset {
+  constructor(name, kind, columns) { Object.assign(this, { name, kind, columns, found: null, files: {}, last: null, readme: null, held: new Map() }) }
+  static async open(repo, kind, columns) {
+    const d = new Dataset(checkName(repo), kind, columns), accessToken = await token(), target = { type: 'dataset', name: d.name }
+    const file = (path) => downloadFile({ repo: target, path, accessToken, revision: d.found.sha })
+    try {
+      try { d.found = await datasetInfo({ name: d.name, accessToken, additionalFields: ['sha'] }) } catch (e) { if (e?.statusCode !== 404) throw e }
+      if (!d.found) return d
+      const sizes = new Map()
+      for await (const f of listFiles({ repo: target, accessToken, recursive: true, revision: d.found.sha })) if (f.type === 'file') sizes.set(f.path, f.size)
+      if (sizes.has('README.md')) d.readme = await (await file('README.md')).text()
+      let index = null
+      if (sizes.has(INDEX)) { try { index = JSON.parse(await (await file(INDEX)).text()) } catch (e) { if (!(e instanceof SyntaxError)) throw e } }
+      const what = { image: 'handwriting', audio: 'speech' }
+      if (index?.kind && index.kind !== kind) throw new Problem(`${d.name} holds ${what[index.kind] ?? 'other data'}. Write another name for ${what[kind]}.`)
+      const other = new Problem(`${d.name} already holds other data, with other columns. Nothing was uploaded. Write another name.`)
+      const data = [...sizes.keys()].filter((p) => !['README.md', '.gitattributes', INDEX].includes(p))
+      if (data.some((p) => !/^data\/(train|validation|test)-[\w-]+\.parquet$/.test(p))) throw other
+      for (const path of data.sort()) {
+        const known = index?.files?.[path]
+        if (known && Number.isInteger(known.rows) && Array.isArray(known.groups)) d.files[path] = known
+        else {                                  // made by an older version, or by another program
+          const m = await footer(await file(path))
+          if (shape(m.schema) !== shape(schemaOf(kind, columns))) throw other
+          d.files[path] = { rows: Number(m.num_rows), before: Number(m.num_rows), groups: [] }
+        }
+        for (const g of d.files[path].groups) d.held.set(...g.split(':'))
+        const n = /^data\/train-(\d{5})/.exec(path)
+        if (n && !(d.last?.n > Number(n[1]))) d.last = { n: Number(n[1]), path, size: sizes.get(path) }
+      }
+      if (d.last && d.last.size < FULL) d.last.read = async () => {
+        const whole = await file(d.last.path), meta = await footer(whole)
+        if (shape(meta.schema) !== shape(schemaOf(kind, columns)) || Number(meta.num_rows) !== d.files[d.last.path].rows) throw new Problem(`${d.last.path} of ${d.name} was changed by another program. Nothing was uploaded. Write another name.`)
+        const end = whole.size - 8 - meta.metadata_length
+        return { meta, end, bytes: new Blob([await whole.slice(0, end).arrayBuffer()]) }
+      }
+      return d
+    } catch (e) { throw explain(e) }
+  }
+  /** "new", "same" (it is there already) or "changed" (it is there, with another text) */
+  has(group, digest) { return !this.held.has(group) ? 'new' : this.held.get(group) === digest ? 'same' : 'changed' }
+}
+
+// ---------- the files ----------
+/** Adds rows { group, digest, bytes, path, text, ... } to the end of a dataset. */
 export class Builder {
-  constructor(kind, columns) {
-    this.kind = kind; this.columns = columns; this.open = {}; this.files = []
-    this.splits = {}; this.groups = {}; this.where = new Map(); this.lines = 0; this.noKhmer = 0; this.seen = new Set(); this.repeated = 0; this.size = 0
-    const types = { image: { _type: 'Image' }, audio: { _type: 'Audio' } }
-    this.features = { [kind]: types[kind], ...Object.fromEntries(columns.map((c) => [c, { dtype: 'string', _type: 'Value' }])) }
-    this.schema = [{ name: 'root', num_children: 1 + columns.length }, { name: kind, num_children: 2, repetition_type: 'OPTIONAL' },
-      { name: 'bytes', type: 'BYTE_ARRAY', repetition_type: 'OPTIONAL' }, text('path'), ...columns.map(text)]
+  constructor(dataset, full = FULL) {
+    Object.assign(this, { dataset, full, rows: [], size: 0, group: null, groups: [], made: [], files: structuredClone(dataset.files), lines: 0, noKhmer: 0, seen: new Set(), repeated: 0, base: undefined })
   }
-  async add({ split, group, bytes, path, ...values }) {
-    const part = PARTS[split]
-    if ((this.where.get(group) ?? part) !== part) throw new Problem('The prepared files are not consistent. Nothing was uploaded; please try again.')
-    if (!this.where.has(group)) { this.where.set(group, part); this.groups[part] = (this.groups[part] ?? 0) + 1 }
-    const digest = String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
-    if (this.seen.has(digest)) this.repeated++; else this.seen.add(digest)
+  /** The end of the last file, if it still has space. */
+  async begin() {
+    this.base = (await this.dataset.last?.read?.()) ?? null
+    this.n = this.dataset.last ? this.dataset.last.n + (this.base ? 0 : 1) : 0
+    this.path = this.base ? this.dataset.last.path : null
+    this.size = this.base?.end ?? 0
+  }
+  async add({ group, digest, bytes, path, ...values }) {
+    if (this.base === undefined) await this.begin()
+    if (group !== this.group) {                 // all lines of a page stay in one file
+      if (this.rows.length && this.size >= this.full) await this.close()
+      this.group = group; this.groups.push(`${group}:${digest}`)
+    }
+    const same = await sha256(bytes)
+    if (this.seen.has(same)) this.repeated++; else this.seen.add(same)
     if (!/[\u1780-\u17ff]/.test(values.text)) this.noKhmer++
-    const o = (this.open[part] ??= { rows: [], size: 0 })
-    o.rows.push({ file: { bytes, path }, ...values }); o.size += bytes.length
-    this.splits[part] = (this.splits[part] ?? 0) + 1; this.lines++
-    if (o.size >= SHARD) this.close(part)
+    this.rows.push({ file: { bytes, path }, ...values }); this.size += bytes.length + 200; this.lines++
   }
-  close(part) {
-    const { rows } = this.open[part]
-    delete this.open[part]
-    const writer = new ByteWriter()
-    const parquet = new ParquetWriter({ writer, schema: this.schema, codec: 'UNCOMPRESSED', statistics: false, kvMetadata: [{ key: 'huggingface', value: JSON.stringify({ info: { features: this.features } }) }] })
-    parquet.write({ rowGroupSize: ROWS, columnData: [{ name: this.kind, data: rows.map((r) => r.file) }, ...this.columns.map((c) => ({ name: c, data: rows.map((r) => r[c]) }))] })
+  async close() {
+    const { kind, columns } = this.dataset, { base, rows } = this, path = this.path ?? `data/train-${String(this.n).padStart(5, '0')}.parquet`
+    const types = { image: { _type: 'Image' }, audio: { _type: 'Audio' } }
+    const features = { [kind]: types[kind], ...Object.fromEntries(columns.map((c) => [c, { dtype: 'string', _type: 'Value' }])) }
+    const writer = new ByteWriter(), parquet = new ParquetWriter({ writer, schema: base?.meta.schema ?? schemaOf(kind, columns), codec: 'UNCOMPRESSED', statistics: false,
+      kvMetadata: base?.meta.key_value_metadata ?? [{ key: 'huggingface', value: JSON.stringify({ info: { features } }) }] })
+    if (base) {                                 // the old rows stay byte for byte; only the table of contents at the end is new
+      parquet.row_groups = base.meta.row_groups.map((g) => ({ ...g, columns: g.columns.map((c) => ({ ...c, meta_data: { ...c.meta_data, statistics: undefined } })) }))
+      parquet.num_rows = base.meta.num_rows
+      writer.index = 0; writer.offset = base.end
+    }
+    parquet.write({ rowGroupSize: ROWS, columnData: [{ name: kind, data: rows.map((r) => r.file) }, ...columns.map((c) => ({ name: c, data: rows.map((r) => r[c]) }))] })
     parquet.finish()
-    const buffer = writer.getBuffer()
-    if (Number(parquetMetadata(buffer).num_rows) !== rows.length) throw new Problem('The prepared files do not hold every line. Nothing was uploaded; please try again.')
-    this.files.push({ part, blob: new Blob([buffer]) }); this.size += buffer.byteLength
+    const blob = new Blob([...(base ? [base.bytes] : []), writer.getBuffer()]), old = base ? this.files[path] : { rows: 0, groups: [] }, all = old.rows + rows.length
+    if (Number((await footer(blob)).num_rows) !== all) throw new Problem('The prepared files do not hold every line. Nothing was uploaded; please try again.')
+    this.files[path] = { ...old, rows: all, groups: [...old.groups, ...this.groups] }
+    this.made.push({ path, blob, rows: all })
+    Object.assign(this, { rows: [], groups: [], size: 0, base: null, path: null, n: this.n + 1 })
   }
-  finish(unsure = 0) {
-    for (const part of Object.values(PARTS)) if (this.open[part]) this.close(part)
-    const names = {}, files = this.files.map(({ part, blob }) => {
-      const n = (names[part] = (names[part] ?? -1) + 1), of = this.files.filter((f) => f.part === part).length
-      return { path: `data/${part}-${String(n).padStart(5, '0')}-of-${String(of).padStart(5, '0')}.parquet`, blob }
-    })
-    const one = this.kind === 'image' ? 'line' : 'clip', group = this.kind === 'image' ? 'pages' : 'recordings', missing = Object.values(PARTS).filter((p) => !this.splits[p]), notes = []
+  async finish(unsure = 0) {
+    if (this.rows.length) await this.close()
+    const { kind, name } = this.dataset, notes = [], one = kind === 'image' ? 'line' : 'clip'
     if (unsure) notes.push(`${unsure} lines still have the yellow Check mark.`)
     if (this.noKhmer) notes.push(`${this.noKhmer} ${one}s have no Khmer letters, for example English or numbers only.`)
     if (this.repeated) notes.push(`${this.repeated} ${one === 'line' ? 'line images' : 'clips'} appear more than once.`)
-    if (missing.length) notes.push(`There is no ${missing.join(' or ')} part yet. ${group[0].toUpperCase() + group.slice(1)} are shared out by chance (80/10/10), so this goes away as you add more.`)
-    return { files, lines: this.lines, pages: this.where.size, splits: Object.fromEntries(Object.values(PARTS).filter((p) => this.splits[p]).map((p) => [p, this.splits[p]])), groups: this.groups, bytes: this.size, notes, kind: this.kind }
+    return { dataset: this.dataset, kind, repo: name, files: this.made, index: this.files, lines: this.lines, bytes: this.made.reduce((a, f) => a + f.blob.size, 0), notes, ...totals(this.files, kind) }
   }
+}
+/** splits: rows of each part; pages: how many pages or recordings, or null if an older file does not say. */
+function totals(files, kind) {
+  const splits = {}, groups = new Set()
+  for (const [path, f] of Object.entries(files)) {
+    const part = /^data\/(\w+)-/.exec(path)[1]
+    splits[part] = (splits[part] ?? 0) + f.rows
+    for (const g of f.groups) groups.add(kind === 'image' ? g : g.split('_')[0])
+  }
+  return { splits, all: Object.values(splits).reduce((a, b) => a + b, 0), pages: Object.values(files).some((f) => f.before) ? null : groups.size }
 }
 
 // ---------- the README ----------
 const n = (v) => v.toLocaleString('en-US')
 function numbers(d) {
   const [a, b] = d.kind === 'image' ? ['Pages', 'Lines'] : ['Recordings', 'Clips']
-  return `${STATS[0]}\n| Split | ${a} | ${b} |\n|---|---:|---:|\n${Object.entries(d.splits).map(([s, v]) => `| \`${s}\` | ${n(d.groups[s])} | ${n(v)} |`).join('\n')}\n| **Total** | **${n(d.pages)}** | **${n(d.lines)}** |\n${STATS[1]}`
+  return `${STATS[0]}\n${d.pages === null ? '' : `${a}: **${n(d.pages)}**\n\n`}| Split | ${b} |\n|---|---:|\n${Object.entries(d.splits).map(([s, v]) => `| \`${s}\` | ${n(v)} |`).join('\n')}\n${STATS[1]}`
 }
 const HEAD = (d) => {
   const image = d.kind === 'image', first = Object.keys(d.splits)[0]
@@ -117,7 +188,7 @@ handwriting recognition (OCR/HTR).
 
 ${numbers(d)}
 
-All lines of a page are in the same split, so the validation and test pages are never seen in training.
+To test a model on pages it never saw, split by the column \`page\`, not by line.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -169,7 +240,7 @@ Short clips of Khmer speech with their text, for training and testing speech rec
 
 ${numbers(d)}
 
-All clips of a recording are in the same split.
+To test a model on recordings it never heard, split by the column \`recording\`, not by clip.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -195,8 +266,8 @@ export function card(d, old = null) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---(?=\r?\n|$)/.exec(page)
   const head = (m ? m[1] : `tags:\n- ${MARK}`).split(/\r?\n/), keep = []
   let skip = false
-  for (const line of head) { if (/^[^\s#-]/.test(line)) skip = /^(size_categories|configs)\s*:/.test(line); if (!skip) keep.push(line) }
-  const size = d.lines < 1000 ? 'n<1K' : d.lines < 1e4 ? '1K<n<10K' : d.lines < 1e5 ? '10K<n<100K' : '100K<n<1M'
+  for (const line of head) { if (/^[^\s#-]/.test(line)) skip = /^(size_categories|configs|dataset_info)\s*:/.test(line); if (!skip) keep.push(line) }
+  const size = d.all < 1000 ? 'n<1K' : d.all < 1e4 ? '1K<n<10K' : d.all < 1e5 ? '10K<n<100K' : '100K<n<1M'
   keep.push('size_categories:', `- ${size}`, 'configs:', '- config_name: default', '  data_files:', ...Object.keys(d.splits).flatMap((s) => [`  - split: ${s}`, `    path: data/${s}-*`]))
   return `---\n${keep.join('\n')}\n---${m ? page.slice(m[0].length) : '\n' + page}`
 }
@@ -207,29 +278,22 @@ export function checkName(repo) {
   if (!new RegExp(`^${part}/${part}$`).test(repo) || repo.includes('..') || repo.includes('--') || /(\.git|\.|-)$/.test(repo)) throw new Problem('Write the dataset name as account/name, using letters, digits, - _ and .')
   return repo
 }
-/** Sends the prepared files as one commit: new files go in and files that no longer exist go out together. */
-export async function push(d, { repo, isPrivate = true, confirmed = false }) {
-  const accessToken = await info.get('hub-token'), name = checkName(repo), target = { type: 'dataset', name }
-  if (!accessToken) throw new Problem('Paste your Hugging Face token key first.')
+/** Sends the prepared files as one commit, then looks whether Hugging Face really has them. */
+export async function push(d, { isPrivate = true, confirmed = false }) {
+  const { name, found, readme } = d.dataset, target = { type: 'dataset', name }, accessToken = await token()
   if (!isPrivate && !confirmed) throw new Problem('Confirm that you may publish this before making it public.')
+  if (found && !!found.private !== isPrivate) throw new Problem(`${name} is ${found.private ? 'private' : 'public'} on Hugging Face. Choose ${found.private ? 'Private' : 'Public'} here too, or write another name. Nothing was uploaded.`)
+  const answer = { lines: d.lines, all: d.all, files: Object.keys(d.index).length, private: isPrivate, url: `https://huggingface.co/datasets/${name}` }
+  if (!d.files.length) return answer            // everything was there already
   try {
-    let found = null, old = null, paths = []
-    try { found = await datasetInfo({ name, accessToken, additionalFields: ['tags'] }) } catch (e) { if (e?.statusCode !== 404) throw e }
     if (!found) await createRepo({ repo: target, accessToken, visibility: isPrivate ? 'private' : 'public' })
-    else {
-      if (!!found.private !== isPrivate) {
-        const [now, want] = found.private ? ['private', 'public'] : ['public', 'private']
-        throw new Problem(`${name} already exists and is ${now}, but you chose ${want}. Nothing was uploaded. Pick another name, or change it on huggingface.co.`)
-      }
-      for await (const f of listFiles({ repo: target, accessToken, recursive: true })) if (f.type === 'file') paths.push(f.path)
-      if (paths.some((p) => p !== '.gitattributes') && !(found.tags ?? []).includes(MARK)) throw new Problem(`${name} already holds other data that this tool did not make. Nothing was uploaded. Pick another name.`)
-      if (paths.includes('README.md')) old = await (await downloadFile({ repo: target, path: 'README.md', accessToken })).text()
-    }
-    const now = new Set(d.files.map((f) => f.path))
-    await commit({ repo: target, accessToken, title: `${d.lines} ${d.kind === 'image' ? 'lines from' : 'clips from'} ${d.pages} ${d.kind === 'image' ? 'reviewed pages' : 'recordings'}`, operations: [
-      ...paths.filter((p) => p.startsWith('data/') && !now.has(p)).map((path) => ({ operation: 'delete', path })),
+    await commit({ repo: target, accessToken, ...(found && { parentCommit: found.sha }), title: `Add ${d.lines} ${d.kind === 'image' ? 'lines' : 'clips'}`, operations: [
       ...d.files.map((f) => ({ operation: 'addOrUpdate', path: f.path, content: f.blob })),
-      { operation: 'addOrUpdate', path: 'README.md', content: new Blob([card({ ...d, repo: name }, old)]) }] })
-    return { lines: d.lines, pages: d.pages, private: isPrivate, url: `https://huggingface.co/datasets/${name}` }
+      { operation: 'addOrUpdate', path: INDEX, content: new Blob([JSON.stringify({ kraing: 1, kind: d.kind, files: d.index })]) },
+      { operation: 'addOrUpdate', path: 'README.md', content: new Blob([card(d, readme)]) }] })
+    const there = new Map()
+    for await (const f of listFiles({ repo: target, accessToken, recursive: true })) there.set(f.path, f.size)
+    if (!d.files.every((f) => there.get(f.path) === f.blob.size)) throw new Problem('Hugging Face did not confirm the files. Your work is still in this browser. Look at the dataset, then push again.')
+    return answer
   } catch (e) { throw explain(e) }
 }

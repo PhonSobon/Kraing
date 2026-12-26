@@ -95,6 +95,34 @@ export function wav(pcm, start, end) {
   return new Uint8Array(d.buffer)
 }
 export const safeName = (name, other) => name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}\p{M}_-]+/gu, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || other
+/** The clips are on Hugging Face now: a recording without other clips goes, in the others these clips are left out. done: { recording id: [clip ids] } */
+export const forget = (done) => inside(['recordings', 'audio'], 'readwrite', async (s, get) => {
+  let gone = 0
+  for (const [id, ids] of Object.entries(done)) {
+    const r = await get(s.recordings.get(id))
+    if (!r) continue
+    r.segments = r.segments.map((x) => (ids.includes(x.id) ? { ...x, deleted: true } : x)); r.rev++; r.updated_at = new Date().toISOString()
+    if (clips(r).length) s.recordings.put(r); else { s.recordings.delete(id); s.audio.delete(id); gone++ }
+  }
+  return gone
+}).then((gone) => { changed('speech', true); return gone })
+/** Adds every clip with text to a dataset on Hugging Face, and removes them here afterwards.
+ * @param {string} repo @param {{isPrivate: boolean, confirmed: boolean, keep: boolean}} how @param {(text: string) => void} step */
+export async function push(repo, { isPrivate, confirmed, keep }, step = () => {}) {
+  const hub = await import('./hub.js'), dataset = await hub.Dataset.open(repo, 'audio', ['text', 'recording']), b = new hub.Builder(dataset), done = {}
+  let changedBefore = 0
+  await eachClip((await list()).map((r) => r.id), async ({ recording: r, segment: s, bytes }) => {
+    const group = `${r.id}_${Math.round(s.start * 1000)}`, digest = (await sha256(new TextEncoder().encode(JSON.stringify([s.end, s.text.trim()])))).slice(0, 8), is = dataset.has(group, digest)
+    if (is === 'changed') return void changedBefore++
+    if (is === 'new') await b.add({ group, digest, bytes, path: `${group}.wav`, text: s.text.trim(), recording: r.id });
+    (done[r.id] ??= []).push(s.id)
+  }, (n, all) => step(`Recording ${n} of ${all}`))
+  step('Sending to Hugging Face…')
+  const answer = await hub.push(await b.finish(), { isPrivate, confirmed })
+  await info.set('hub-speech', dataset.name)
+  if (!keep) await forget(done)
+  return { ...answer, changed: changedBefore }
+}
 /** Every clip with text, of the chosen recordings.
  * @param {string[]} ids @param {(clip: any) => Promise<void>} each @param {(n: number, all: number) => void} progress */
 export async function eachClip(ids, each, progress = () => {}) {
