@@ -6,6 +6,7 @@ import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 
 import { api, changePassword } from "@/lib/api";
 import { isStrong, MAX_PASSWORD } from "@/lib/password";
 import { roleInfo } from "@/lib/roles";
+import { ConnectWelcome, LATER } from "./Connect";
 import { Icon } from "./Icon";
 import { BrandName, Logo } from "./Logo";
 import { PasswordRules } from "./PasswordRules";
@@ -40,6 +41,7 @@ export function Shell({ children }: { children: ReactNode }) {
     window.dispatchEvent(new Event("app:flush"));     // pages save what is still pending
     await new Promise(r => setTimeout(r, 300));
     await api("/api/auth/logout").catch(() => {});
+    sessionStorage.removeItem(LATER);
     location.href = "/login";
   };
 
@@ -92,6 +94,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <main className="main">{children}</main>
         </div>
       </div>
+      <ConnectWelcome />
       {pw && <PasswordDialog onClose={() => setPw(false)} />}
     </>
   );

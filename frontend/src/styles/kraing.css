@@ -47,6 +47,9 @@
 .connect-copy { display:flex; align-items:center; gap:12px; margin-top:8px; padding:8px 8px 8px 16px; border:1px solid var(--border); border-radius:8px; background:var(--card); }
 .connect-copy code { flex:1; min-width:0; overflow-wrap:anywhere; background:none; }
 .connect-copy button { flex:none; }
+.connect-steps small { display:block; margin-top:6px; }
+dialog.connect-welcome { width:min(640px, calc(100% - 32px)); }
+.connect-welcome .connect-steps { gap:14px; margin:12px 0 16px; }
 .connect-list { list-style:none; margin:0; padding:0; border:1px solid var(--border); border-radius:12px; background:var(--card); }
 .connect-list li { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 20px; }
 .connect-list li + li { border-top:1px solid var(--border); }

@@ -139,11 +139,12 @@ function setStatus(id, status) {
 async function open(id) {
   const ticket = ++opening;
   try {
-    if (isDirty()) await save();
-    const next = await api("GET", "api/annotation/" + enc(id));
-    if (ticket !== opening) return;  // another page was chosen meanwhile
-    if (isDirty()) await save();     // typed while the page was loading
-    if (ticket !== opening) return;
+    let next;
+    do {                               // again if something was typed while the page was loading: it may be this same page
+      if (isDirty()) await save();
+      next = await api("GET", "api/annotation/" + enc(id));
+      if (ticket !== opening) return;  // another page was chosen meanwhile
+    } while (isDirty());
     show(id, next);
   } catch (e) { complain(e); }
 }
@@ -284,7 +285,7 @@ async function showDrafted() {
     return;
   }
   const now = await api("GET", "api/annotation/" + enc(current));
-  if (now.rev !== ann.rev && now.image === current && !isDirty()) show(current, now);
+  if (now.rev > ann.rev && now.image === current && !isDirty()) show(current, now);
 }
 
 let connected = null, relayOn = false;

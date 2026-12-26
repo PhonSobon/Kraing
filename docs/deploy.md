@@ -13,7 +13,17 @@ You need Node.js 24, a Cloudflare account and a domain on it.
 5. Write `ADMIN_USERNAME` and `ADMIN_PASSWORD` into a file `.env`, then `npm run admin`. Run it again to give the administrator a new password; add `-- --first` to make them choose their own at the next sign-in
 6. `npm run deploy`
 
-For a new version: `git pull`, `npm ci`, `npm run db`, `npm run deploy`.
+## New versions, straight from GitHub
+
+Cloudflare can take every new version from your own GitHub repository. Set it up once:
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages) open **Workers & Pages**, then **kraing**, **Settings**, **Builds**, **Connect**
+2. Choose **GitHub**, your account and the repository `Kraing`
+3. Branch `main`, build command `npm run build`, deploy command `npx wrangler deploy`. Turn builds of other branches off
+
+From then on, each push to `main` puts the website online. If a version has a new file in `migrations/`, run `npm run db` first.
+
+Without GitHub: `git pull`, `npm ci`, `npm run db`, `npm run deploy`.
 
 A copy of the accounts: `npx wrangler d1 export kraing --remote --output accounts.sql`. Keep this file secret.
 

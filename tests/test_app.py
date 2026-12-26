@@ -85,10 +85,12 @@ def chrome():
 
 class Person:
     """One browser of one person. Any error in the browser's console fails the test."""
-    def __init__(self, chrome, site, **options):
+    def __init__(self, chrome, site, welcome=False, **options):
         self.url, self.errors = site[0], []
         self.context = chrome.new_context(**{"viewport": {"width": 1366, "height": 768}, "accept_downloads": True, **options})
         self.context.set_default_timeout(12_000)
+        if not welcome:                                       # the window that explains how to connect Claude Code
+            self.context.add_init_script("sessionStorage.setItem('kraing-connect-later', '1')")
         self.page = self.tab()
 
     def tab(self):
@@ -306,7 +308,7 @@ def test_accounts_and_activity(people, chrome, site):
     form.locator("button[type=submit]").click()
     expect(g.locator("table")).to_contain_text(bopha)
 
-    p = Person(chrome, site)
+    p = Person(chrome, site, welcome=True)
     b = p.page
     p.go("/handwriting")
     b.wait_for_url("**/login**")
@@ -318,6 +320,17 @@ def test_accounts_and_activity(people, chrome, site):
         b.locator("form input").nth(n).fill(value)
     b.locator("form button[type=submit]").click()
     b.wait_for_url(re.compile("/(tools|handwriting)"))
+    hello = b.locator("dialog.connect-welcome")           # the first thing a new person sees
+    expect(hello).to_contain_text("claude mcp add --transport http --scope user kraing " + p.url + "/mcp")
+    expect(hello).to_contain_text("Not connected yet")
+    if os.environ.get("SHOT"):
+        b.wait_for_timeout(500); b.screenshot(path=os.environ["SHOT"])
+    connect(p)
+    expect(hello).to_contain_text("Claude Code is connected", timeout=10_000)
+    hello.get_by_role("button", name="Close").click()
+    p.go("/speech")
+    expect(b.locator("main")).to_contain_text("Recordings")
+    expect(hello).to_have_count(0)
     p.go("/activity")
     b.wait_for_url("**/tools")                            # only the administrator sees the log
     p.errors[:] = [e for e in p.errors if "401" not in e and "403" not in e]
@@ -393,7 +406,11 @@ def test_hand_upload_review_export(people):
     expect(h.locator("#progressText")).to_contain_text("1 of 6 pages reviewed")
     h.locator("#list button").first.click()
     assert h.locator("#lines textarea").nth(1).input_value() == TEXTS[1]
-    h.locator("#lines textarea").nth(1).fill("កែរួច")
+    # typed while the page is being opened again: the text stays on the screen
+    h.evaluate("""() => { document.querySelector('#list button').click()
+        const t = document.querySelectorAll('#lines textarea')[1]; t.value = 'កែរួច'; t.dispatchEvent(new Event('input', { bubbles: true })) }""")
+    h.wait_for_timeout(500)
+    expect(h.locator("#lines textarea").nth(1)).to_have_value("កែរួច")
     h.click("#btnSave")
     expect(h.locator("#unsaved")).not_to_contain_text("Unsaved")
     h.click("#btnExport"); h.check("input[value=work]")
