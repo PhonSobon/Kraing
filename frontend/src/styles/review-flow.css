@@ -1,25 +1,7 @@
 /* Package review on the task page: stage of each package, the review bar, read-only packages */
-.st.returned::before { background:var(--err); }
-.st.inspecting::before { background:var(--primary); }
-.st.accepting::before { background:#164e42; }
-.st.accepted::before { background:var(--ok); box-shadow:0 0 0 2px var(--ok-line); }
 .pkg-sub .i { color:var(--err); }
-.tc-counts.review { margin-top:8px; font-size:var(--fs-xs); color:var(--muted); }
-.tc-counts .warn { color:var(--err); }
-
-.review-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 16px; border-left:4px solid var(--border); }
-.review-bar .rb-icon { color:var(--muted); display:inline-flex; }
-.review-bar .rb-icon .i { width:22px; height:22px; }
-.review-bar.inspecting { border-left-color:var(--primary); }
-.review-bar.accepting { border-left-color:#164e42; }
-.review-bar.accepted { border-left-color:var(--ok); background:var(--ok-soft); }
-.review-bar.returned { border-left-color:var(--err); background:var(--err-soft); }
-.rb-text { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-md); min-width:0; }
-.rb-note { font-size:var(--fs-md); color:var(--text-2); }
-.rb-note .i { color:var(--err); }
 
 /* a package you may only look at */
-#pkgWorkView.readonly textarea, #pkgWorkView.readonly input, #pkgWorkView.readonly select,
-#pkgWorkView.readonly .chips, #pkgWorkView.readonly .seg-table .bDel { pointer-events:none; background:var(--soft); }
+#pkgWorkView.readonly textarea, #pkgWorkView.readonly input, #pkgWorkView.readonly select { pointer-events:none; background:var(--soft); }
 
 #returnNote { width:100%; margin-top:12px; resize:vertical; }

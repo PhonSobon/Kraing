@@ -3,14 +3,7 @@
 .step:not(:first-child) { margin-top:18px; }
 .step .num { width:22px; height:22px; border-radius:50%; background:var(--primary); color:#fff; font-size:var(--fs-xs);
              display:inline-flex; align-items:center; justify-content:center; }
-.drop { display:flex; align-items:center; justify-content:center; min-height:72px; padding:14px;
-        border:2px dashed var(--border-2); border-radius:var(--r); color:var(--muted); cursor:pointer; text-align:center; }
-.drop:hover, .drop.over { border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
 .presets { display:flex; gap:6px; }
-
-.preset.on, .preset.on:hover:not(:disabled) { background:var(--primary); border-color:var(--primary); color:#fff; }
-.secs { display:flex; align-items:center; gap:6px; font-size:var(--fs-md); color:var(--muted); }
-.secs input { width:90px; }
 
 /* waveform cut editor */
 .wavepanel { position:sticky; top:var(--bar-h); z-index:10; box-shadow:0 6px 16px rgba(16,40,32,.08); padding:12px 16px; }
@@ -41,11 +34,6 @@
 .keys kbd { font:inherit; font-size:var(--fs-xs); font-weight:500; background:var(--soft); border:1px solid var(--border-2); border-radius:4px; padding:1px 6px; white-space:nowrap; }
 
 /* push to task */
-.pushbar { position:sticky; bottom:0; z-index:9; box-shadow:0 -6px 16px rgba(16,40,32,.08); }
-.pushbar .step { margin-bottom:8px; }
-.pushbar #taskName { width:min(320px, 60vw); }
-.pick-links { font-size:var(--fs-md); font-weight:400; color:var(--muted); display:flex; flex-wrap:wrap; gap:2px; align-items:center; margin-left:8px; }
-.pick-links button.link { min-height:32px; padding:0 8px; }
 
 /* cut tool (click the waveform to cut) */
 .controls .cut-tool { display:inline-flex; align-items:center; gap:6px; background:var(--card); color:var(--text-2); border:1px solid var(--border-2); }
@@ -53,13 +41,3 @@
 .wavebox.cutting { border-color:var(--err); box-shadow:0 0 0 2px var(--err-soft); }
 
 /* Load Data: where the data comes from */
-.load-sources { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin:0 0 16px; }
-.load-src { display:flex; align-items:center; gap:12px; height:auto; padding:14px 16px; justify-content:flex-start; text-align:left;
-            background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:var(--r-lg); box-shadow:var(--shadow); font-weight:400; }
-.load-src:hover:not(:disabled) { background:var(--card); border-color:var(--primary); color:var(--text); }
-.load-src > .i { width:22px; height:22px; color:var(--primary); flex:none; }
-.load-src span { display:flex; flex-direction:column; gap:2px; }
-.load-src small { color:var(--muted); font-size:var(--fs-xs); }
-.load-src.on, .load-src.on:hover:not(:disabled) { border-color:var(--primary); background:var(--primary-soft); box-shadow:0 0 0 2px var(--primary-line); }
-.made-tasks { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); font-size:var(--fs-md); }
-.made-tasks a { display:inline-flex; align-items:center; gap:6px; color:var(--primary); }

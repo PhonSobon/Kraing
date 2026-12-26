@@ -1,10 +1,12 @@
 "use client";
 // The logged-in user (GET /api/auth/me) and what the role may do, the breadcrumbs and the header's save status.
-// Wraps every page behind the login: nobody logged in -> /login; still on the default password -> /change-password.
+// Wraps every page behind the login: nobody signed in -> /login; still on the first password -> /change-password.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { getJson } from "@/lib/api";
-import type { DirectoryUser, Me } from "@/lib/types";
+import { useAccount } from "../../../local/db.js";
+import { startRelay } from "../../../local/relay.js";
+import type { Me } from "@/lib/types";
 
 export { ROLE_LABEL } from "@/lib/roles";
 
@@ -18,9 +20,6 @@ interface SessionApi {
   setCrumbs: (c: Crumb[]) => void;
   save: { text: string; kind: SaveKind };
   setSave: (text: string, kind?: SaveKind) => void;
-  /** active users for the members dialogs and names (managers only; others get []) */
-  directory: () => Promise<DirectoryUser[]>;
-  nameOf: (username: string) => string;
 }
 
 const Ctx = createContext<SessionApi | null>(null);
@@ -31,30 +30,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   const [save, setSaveState] = useState<{ text: string; kind: SaveKind }>({ text: "", kind: "" });
-  const [dir, setDir] = useState<DirectoryUser[] | null>(null);
 
   useEffect(() => {
+    // the work is in this browser; the relay lets the person's own Claude Code reach it while a page is open
+    const open = async (me: Me) => { await useAccount(me.username).catch(() => {}); startRelay(); setMe(me); };
     getJson<{ user: Me | null }>("/api/auth/me")
-      .then(j => !j.user ? router.replace("/login") : j.user.must_change ? router.replace("/change-password") : setMe(j.user))
+      .then(j => !j.user ? router.replace("/login") : j.user.must_change ? router.replace("/change-password") : open(j.user))
       .catch(() => router.replace("/login"));
   }, [router]);
 
   const can = useCallback((perm: string) => !!me?.permissions.includes(perm), [me]);
   const setSave = useCallback((text: string, kind: SaveKind = "") => setSaveState({ text, kind }), []);
-  const directory = useCallback(async () => {
-    if (dir) return dir;
-    if (!me?.permissions.includes("task.manage") && !me?.permissions.includes("dataset.manage")) return [];
-    const users = (await getJson<{ users: DirectoryUser[] }>("/api/users/directory")).users;
-    setDir(users);
-    return users;
-  }, [dir, me]);
-  const nameOf = useCallback((u: string) => dir?.find(x => x.username === u)?.name || u, [dir]);
-
-  useEffect(() => { if (me) directory().catch(() => {}); }, [me, directory]);
-
   if (!me) return <div className="boot muted">Loading…</div>;
   return (
-    <Ctx.Provider value={{ me, can, crumbs, setCrumbs, save, setSave, directory, nameOf }}>
+    <Ctx.Provider value={{ me, can, crumbs, setCrumbs, save, setSave }}>
       {children}
     </Ctx.Provider>
   );

@@ -1,5 +1,5 @@
 "use client";
-// An AI app (Claude Code, ChatGPT) sent the person here: allow it to use Kraing, or not. See backend/api/auth/connect.py.
+// An AI app (Claude Code, ChatGPT) sent the person here: allow it to use Kraing, or not. See worker/connect.js.
 import { useEffect, useState } from "react";
 import { AuthLayout } from "@/components/AuthLayout";
 import { api, getJson } from "@/lib/api";
@@ -37,7 +37,7 @@ export default function AllowPage() {
       {(app || err) && <div className="auth-card">
         {app && me && <>
           <h1>Connect {app.app}?</h1>
-          <p>It can open handwriting pages and save drafts as <b>{me.username}</b>. {app.local && "It runs on this computer. "}Only allow it if you started this yourself.</p>
+          <p>It can open the pages in your browser and save drafts as <b>{me.username}</b>. {app.local && "It runs on this computer. "}Only allow it if you started this yourself.</p>
         </>}
         <div className="errmsg" role="alert">{err}</div>
         {app && <>

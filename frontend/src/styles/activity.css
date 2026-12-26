@@ -27,28 +27,12 @@
 .act-table tr.refused td { background:var(--err-soft); }
 .act-table .pill { margin-left:6px; }
 .act-detail { max-width:420px; color:var(--text-2); word-break:break-word; }
-.nowrap { white-space:nowrap; }
-.role-pill { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
-.role-pill::before { content:""; width:8px; height:8px; border-radius:50%; background:#96a6a0; }
-.role-pill.r-admin::before { background:#b3261e; } .role-pill.r-manager::before { background:#1d6b5b; }
-.role-pill.r-annotator::before { background:#5fb39b; } .role-pill.r-inspector::before { background:#5b6b65; }
-.role-pill.r-acceptor::before { background:#164e42; }
 
 .act-log-title { margin-bottom:12px; }
 
 /* Work Dashboard */
-.work-table { min-width:1150px; }
-.work-table tr.groups th { text-align:center; border-bottom:1px solid var(--border); background:var(--card); color:var(--text-2); }
-.work-table tr.groups th + th, .work-table .gs { border-left:1px solid var(--border); }
-.work-table td.strong { font-weight:600; }
-.work-table td.ok { color:var(--ok); font-weight:600; }
-.work-note { font-size:var(--fs-xs); color:var(--muted); margin:12px 0 0; line-height:1.6; }
 
 /* Excel report */
-.report-panel .act-bar { flex-wrap:wrap; gap:6px 14px; }
-.report-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-top:10px; }
-.report-row label { display:inline-flex; align-items:center; gap:6px; font-size:var(--fs-md); }
-.report-row select { min-width:260px; }
 
 /* date range picker (components/DateRangePicker.tsx) */
 .drp { position:relative; display:inline-flex; align-items:center; }

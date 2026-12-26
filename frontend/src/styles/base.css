@@ -47,9 +47,6 @@ b, strong { font-weight:600; }
 a { color:var(--primary); }
 .muted { font-size:var(--fs-md); color:var(--muted); }
 .panel { background:var(--card); border:1px solid var(--border); border-radius:var(--r-lg); padding:20px; margin-bottom:16px; box-shadow:var(--shadow); }
-.panel.flat { border-radius:var(--r-lg); }
-.row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
-.grow { flex:1; min-width:0; }
 .spacer { flex:1; }
 
 /* form controls */
@@ -76,8 +73,6 @@ button.sec { background:var(--card); color:var(--text-2); border-color:var(--bor
 button.sec:hover:not(:disabled) { background:var(--soft); border-color:var(--faint); color:var(--text); }
 button.stop { background:var(--err); }
 button.stop:hover:not(:disabled) { background:var(--err-text); }
-button.ghost { background:none; color:var(--text-2); }
-button.ghost:hover:not(:disabled) { background:var(--hover); }
 button:disabled { opacity:.5; cursor:not-allowed; }
 button.small, .small { height:var(--h-sm); padding:0 10px; font-size:var(--fs-xs); }
 .link, button.link { height:auto; background:none; color:var(--primary); padding:0; font-size:inherit; font-weight:500; border:0; }
@@ -94,7 +89,6 @@ button.link:hover:not(:disabled) { background:none; text-decoration:underline; }
 .pill.err { background:var(--err-soft); color:var(--err-text); }
 .pill.warn { background:var(--run-soft); color:var(--run-text); }
 .pill.dur { background:var(--indigo-soft); color:var(--indigo-text); }
-.stats { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .errmsg { color:var(--err); font-size:var(--fs-xs); }
 .errmsg:empty { display:none; }
 .empty { text-align:center; color:var(--muted); padding:40px 12px; }
@@ -111,7 +105,6 @@ td > .when::first-letter { text-transform:uppercase; }      /* "Today 13:53" on 
 .more-list button:hover:not(:disabled) { background:var(--hover); color:var(--text); }
 .more-list .i { color:var(--muted); }
 .more-list button.danger, .more-list button.danger:hover:not(:disabled), .more-list .danger .i { color:var(--err); }
-.more-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 10px 4px; margin-top:4px; border-top:1px solid var(--border); }
 
 /* a panel that opens with a click on its title */
 .fold > summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:-20px; padding:16px 20px; cursor:pointer; list-style:none; border-radius:var(--r-lg); }
@@ -126,14 +119,9 @@ dialog { background:var(--card); color:var(--text); }
 
 /* icons (SVG sprite, components/Icon.tsx) */
 .i { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:-3px; }
-.i.lg { width:22px; height:22px; }
-.i.xl { width:44px; height:44px; stroke-width:1.5; }
 .i.spin { animation:spin 1s linear infinite; }
 @keyframes spin { to { transform:rotate(360deg); } }
-:is(a, .pill, .save-state, .drop > span):has(> .i) { display:inline-flex; align-items:center; gap:6px; }
 .crumb-sep { display:inline-flex; color:var(--faint); }
 .crumb-sep .i { width:14px; height:14px; }
 
-/* hidden because the role cannot use it */
-.no-perm { display:none !important; }
-.pill.pulled { background:var(--violet-soft); color:var(--violet-text); }   /* a task someone pulled themselves */
+/* hidden because the role cannot use it */   /* a task someone pulled themselves */

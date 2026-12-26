@@ -1,11 +1,11 @@
 "use client";
-// First sign-in: replace the default password from the administrator with your own. Until then the server refuses
+// First sign-in: replace the first password from the administrator with your own. Until then the server refuses
 // every other request, so every page behind the login sends you here.
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AuthLayout } from "@/components/AuthLayout";
 import { PasswordRules } from "@/components/PasswordRules";
-import { api, getJson } from "@/lib/api";
+import { api, changePassword, getJson } from "@/lib/api";
 import { isStrong, MAX_PASSWORD } from "@/lib/password";
 import type { Me } from "@/lib/types";
 
@@ -27,7 +27,7 @@ export default function ChangePasswordPage() {
     if (f.next !== f.again) return setErr("The two new passwords are not the same.");
     setErr(""); setBusy(true);
     try {
-      await api("/api/auth/password", { current: f.current, new: f.next });
+      await changePassword(me!.username, f.current, f.next);
       router.replace("/tools");
     } catch (x: any) { setErr(x.message); setBusy(false); }
   };
@@ -38,7 +38,7 @@ export default function ChangePasswordPage() {
     <AuthLayout>
     {me && <form className="auth-card" onSubmit={submit} noValidate>
       <h1>Choose your own password</h1>
-      <label className="fld"><span>Default password</span>
+      <label className="fld"><span>First password</span>
         <input type="password" autoComplete="current-password" autoFocus required value={f.current}
                onChange={e => setF({ ...f, current: e.target.value })} /></label>
       <label className="fld"><span>New password</span>

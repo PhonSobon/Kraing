@@ -1,11 +1,11 @@
 "use client";
-// Sign in. There is no sign-up: the administrator (ADMIN_USERNAME / ADMIN_PASSWORD in .env) adds every account with a
-// default password, which its owner replaces on /change-password at the first sign-in.
+// Sign in. There is no sign-up: the administrator adds every account with a first
+// password, which its owner replaces on /change-password at the first sign-in.
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AuthLayout } from "@/components/AuthLayout";
 import { Icon } from "@/components/Icon";
-import { api, getJson } from "@/lib/api";
+import { api, getJson, passwordKey } from "@/lib/api";
 import type { Me } from "@/lib/types";
 
 // after the sign-in: back to the page where an AI app asks to connect, and to no other address
@@ -24,14 +24,14 @@ export default function LoginPage() {
   useEffect(() => {
     getJson<{ user: Me | null }>("/api/auth/me")
       .then(j => j.user ? router.replace(next(j.user)) : setReady(true))
-      .catch(() => { setReady(true); setErr("Kraing is not answering: start Kraing again with start.bat."); });
+      .catch(() => { setReady(true); setErr("Kraing is not answering. Check your internet connection."); });
   }, [router]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setErr(""); setBusy(true);
     try {
-      const j = await api<{ user: Me }>("/api/auth/login", { username: f.username.trim(), password: f.password });
+      const j = await api<{ user: Me }>("/api/auth/login", { username: f.username.trim(), key: await passwordKey(f.username.trim(), f.password) });
       router.replace(next(j.user));
     } catch (x: any) { setErr(x.message); setBusy(false); }
   };

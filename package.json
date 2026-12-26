@@ -1,0 +1,35 @@
+{
+  "name": "kraing",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tools for making Khmer language data: speech and handwriting. Files stay in the browser of the person.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "wrangler dev --local",
+    "check": "next typegen frontend && tsc --noEmit -p frontend",
+    "test": "node --test tests/*.test.mjs",
+    "admin": "node scripts/admin.mjs",
+    "db": "wrangler d1 migrations apply kraing --remote",
+    "db:local": "wrangler d1 migrations apply kraing --local",
+    "deploy": "node scripts/build.mjs && wrangler deploy"
+  },
+  "dependencies": {
+    "@huggingface/hub": "^2.19.0",
+    "hyparquet": "^1.35.3",
+    "hyparquet-writer": "^0.18.12",
+    "next": "~16.4.6",
+    "pdfjs-dist": "^6.5.438",
+    "pyodide": "314.0.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
+  }
+}

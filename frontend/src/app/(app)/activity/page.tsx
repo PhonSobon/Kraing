@@ -1,10 +1,9 @@
 "use client";
-// Activity (Administrator only): every user of every role with their status (online, signed out, never
-// signed in, default password, deactivated) and how much they did today / this week, and the full activity log
-// (sign-ins, wrong passwords, every change) with filters. Refreshes every 30 s. ReportPanel downloads an Excel report
-// of everyone for a week, a month or any period.
+// Activity (Administrator only): every user with their status and how much they did, and the full log with filters.
+// Refreshes every 30 s while the page is on the screen. The log says who, what, when and how much, never file names or text.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { saveFile, today } from "../../../../../local/db.js";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { Icon } from "@/components/Icon";
 import { Pager } from "@/components/Pager";
@@ -17,10 +16,10 @@ type Status = "online" | "offline" | "never" | "default_password" | "deactivated
 interface UserStatus {
   username: string; name: string; role: string; active: boolean; status: Status; must_change: boolean;
   last_login: string | null; last_seen: string | null; last_action: string | null;
-  actions_today: number; actions_week: number; failed_today: number;
+  actions_today: number; actions_week: number; reviewed_today: number; failed_today: number;
 }
 interface Overview {
-  users: UserStatus[]; today: string; actions: { id: string; label: string }[];
+  users: UserStatus[]; actions: { id: string; label: string }[];
   totals: { users: number; online: number; active_today: number; idle_today: number; default_password: number;
             never: number; failed_today: number; by_role: Record<string, number> };
 }
@@ -29,9 +28,11 @@ interface Entry { id: number; at: string; username: string; role: string; action
 interface Log { entries: Entry[]; total: number; page: number; pages: number }
 
 const STATUS: Record<Status, [string, string]> = {
-  online: ["Online", "done"], offline: ["Signed out", ""], never: ["Never signed in", "error"],
+  online: ["Online", "done"], offline: ["Away", ""], never: ["Never signed in", "error"],
   default_password: ["First password", "running"], deactivated: ["Deactivated", "skipped"],
 };
+/** The first moment of a day, or of the next one, in this person's time zone. */
+const moment = (day: string, add = 0) => { if (!day) return ""; const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d + add).toISOString(); };
 const NO_FILTER = { username: "", role: "", action: "", since: "", until: "", q: "" };
 
 export default function ActivityPage() {
@@ -51,17 +52,28 @@ export default function ActivityPage() {
     if (u) setFilter(f => ({ ...f, username: u }));
   }, []);
 
-  const loadOverview = useCallback(() => getJson<Overview>("/api/activity/overview").then(setOver), []);
-  const loadLog = useCallback(() => {
-    const qs = new URLSearchParams({ ...filter, page: String(page), per: String(per) });
-    return getJson<Log>(`/api/activity?${qs}`).then(setLog);
-  }, [filter, page, per]);
+  const loadOverview = useCallback(() => getJson<Overview>("/api/activity/overview?today=" + moment(today())).then(setOver), []);
+  const ask = useCallback((page: number, per: number) => getJson<Log>("/api/activity?" + new URLSearchParams({
+    ...filter, since: moment(filter.since), until: moment(filter.until, 1), page: String(page), per: String(per) })), [filter]);
+  const loadLog = useCallback(() => ask(page, per).then(setLog), [ask, page, per]);
+
+  /** The lines of the chosen filters as a table for Excel. */
+  const download = async () => {
+    try {
+      const rows: Entry[] = [];
+      for (let p = 1, all = 1; p <= all && p <= 20; p++) { const l = await ask(p, 1000); all = l.pages; rows.push(...l.entries); }
+      const cell = (v: unknown) => { const t = String(v ?? ""); return `"${(/^[=+\-@\t]/.test(t) ? "'" + t : t).replaceAll('"', '""')}"`; };
+      const table = [["Time", "User", "Role", "Action", "Details", "Times", "Allowed", "IP address"],
+        ...rows.map(e => [new Date(e.at).toLocaleString("sv-SE"), e.username, ROLE_LABEL[e.role] || e.role, e.label, e.detail, e.count, e.ok ? "yes" : "no", e.ip])];
+      saveFile(new Blob(["\ufeff" + table.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }), `kraing-activity-${today()}.csv`);
+    } catch (e: any) { notify(e.message, "error"); }
+  };
 
   useEffect(() => {
-    if (!can("users.manage")) { router.replace("/tasks"); return; }
+    if (!can("users.manage")) { router.replace("/tools"); return; }
     const all = () => Promise.all([loadOverview(), loadLog()]).catch(e => notify(e.message, "error"));
     all();
-    const t = setInterval(all, 30000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") all(); }, 30000);
     return () => clearInterval(t);
   }, [can, router, loadOverview, loadLog, notify]);
 
@@ -127,7 +139,7 @@ export default function ActivityPage() {
         <div className="table-wrap">
           <table className="pkg-table act-table fit">
             <thead><tr><th>User</th><th>Status</th><th className="opt">Last seen</th><th className="opt">Last work</th>
-              <th className="num">Actions today</th><th className="num opt">In 7 days</th><th className="num opt">Wrong passwords</th><th><span className="sr-only">Log</span></th></tr></thead>
+              <th className="num">Actions today</th><th className="num opt">Pages reviewed today</th><th className="num opt">Actions in 7 days</th><th className="num opt">Wrong passwords</th><th><span className="sr-only">Log</span></th></tr></thead>
             <tbody>
               {users.map(u => {
                 const [label, cls] = STATUS[u.status];
@@ -140,13 +152,14 @@ export default function ActivityPage() {
                     <td className="opt"><When at={u.last_seen} none="Never" /></td>
                     <td className="opt"><When at={u.last_action} none="Nothing yet" /></td>
                     <td className={`num${idle ? " idle" : ""}`}>{u.actions_today}</td>
+                    <td className="num opt">{u.reviewed_today}</td>
                     <td className="num opt">{u.actions_week}</td>
                     <td className={`num opt${u.failed_today ? " bad" : ""}`}>{u.failed_today}</td>
                     <td><div className="acts end"><button className="sec small" aria-label={`Log of ${u.name}`} onClick={() => showUser(u.username)}>Log</button></div></td>
                   </tr>
                 );
               })}
-              {!users.length && <tr><td colSpan={8} className="empty">No user matches.</td></tr>}
+              {!users.length && <tr><td colSpan={9} className="empty">No user matches.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -167,11 +180,12 @@ export default function ActivityPage() {
             <option value="">Every action</option>
             {over.actions.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
           </select>
-          <DateRangePicker label="Log dates" since={filter.since} until={filter.until} max={over.today}
+          <DateRangePicker label="Log dates" since={filter.since} until={filter.until} max={today()}
                            onChange={(since, until) => { setFilter(f => ({ ...f, since, until })); setPage(1); }} />
           <input type="search" placeholder="Search details" aria-label="Search details" value={filter.q} onChange={e => set("q", e.target.value)} />
           <button type="button" className="sec small" disabled={JSON.stringify(filter) === JSON.stringify(NO_FILTER)}
                   onClick={() => { setFilter(NO_FILTER); setPage(1); }}>Clear</button>
+          <button type="button" className="sec small" onClick={download}><Icon name="download" /> Download for Excel</button>
         </div>
         <div className="table-wrap">
           <table className="pkg-table act-table fit">
@@ -181,7 +195,7 @@ export default function ActivityPage() {
                 <tr key={e.id} className={e.ok ? "" : "refused"}>
                   <td><When at={e.at} /></td>
                   <td><button type="button" className="link" title="Show only this user" onClick={() => set("username", e.username)}>{e.username}</button></td>
-                  <td>{e.label}{e.count > 1 && <span className="pill">{e.count} times</span>}{!e.ok && <div><span className="st error">Refused</span></div>}</td>
+                  <td>{e.label}{e.count > 1 && <span className="pill">{e.count} times</span>}{!e.ok && e.action !== "login.failed" && <div><span className="st error">Refused</span></div>}</td>
                   <td className="act-detail opt">{e.detail}</td>
                   <td className="muted opt">{e.ip}</td>
                 </tr>
@@ -193,75 +207,6 @@ export default function ActivityPage() {
         {log && <Pager page={log.page} pages={log.pages} onPage={setPage} label={`${log.total} entries`}
                        perPage={per} perOptions={[25, 50, 100, 200]} onPer={n => { setPer(n); setPage(1); }} />}
       </div>
-      <ReportPanel today={over.today} />
     </section>
-  );
-}
-
-// ---------- Excel report ----------
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const day = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
-const fmtDay = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-
-/** The last 12 weeks (Monday - Sunday) and months, newest first: [a day in it, label]. */
-function periods(today: string) {
-  const t = day(today), mon = new Date(t);
-  mon.setDate(t.getDate() - (t.getDay() + 6) % 7);
-  const weeks = Array.from({ length: 12 }, (_, k) => {
-    const a = new Date(mon); a.setDate(mon.getDate() - 7 * k);
-    const b = new Date(a); b.setDate(a.getDate() + 6);
-    return [iso(a), `${k === 0 ? "This week" : k === 1 ? "Last week" : "Week of"}: ${fmtDay(a)} – ${fmtDay(b)}`];
-  });
-  const months = Array.from({ length: 12 }, (_, k) => {
-    const a = new Date(t.getFullYear(), t.getMonth() - k, 1);
-    return [iso(a), a.toLocaleDateString("en-GB", { month: "long", year: "numeric" }) + (k === 0 ? " (this month)" : "")];
-  });
-  return { weeks, months };
-}
-
-function ReportPanel({ today }: { today: string }) {
-  const { notify } = useNotify();
-  const { weeks, months } = useMemo(() => periods(today), [today]);
-  const [kind, setKind] = useState<"week" | "month" | "custom">("week");
-  const [pick, setPick] = useState({ week: weeks[0][0], month: months[0][0], since: today.slice(0, 8) + "01", until: today });
-  const [busy, setBusy] = useState(false);
-
-  const qs = kind === "custom" ? `period=custom&since=${pick.since}&until=${pick.until}` : `period=${kind}&date=${pick[kind]}`;
-  const get = async () => {
-    if (kind === "custom" && (!pick.since || !pick.until)) return notify("Choose the first and the last day.", "warn");
-    setBusy(true);
-    try {   // fetched here (not a plain link), so an error shows as a message instead of a broken file
-      const r = await fetch(`/api/activity/report?${qs}`);
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-      const name = /filename="?([^";]+)/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "activity_report.xlsx";
-      const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
-      a.href = url; a.download = name; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    } catch (e: any) { notify("Cannot make the report: " + e.message, "error"); }
-    finally { setBusy(false); }
-  };
-
-  return (
-    <div className="panel report-panel">
-      <div className="act-bar">
-        <b className="sec-title">Excel report</b>
-        <span className="muted">Status, work and log of every user in one file.</span>
-      </div>
-      <div className="report-row">
-        <div className="presets" role="group" aria-label="Report period">
-          {(["week", "month", "custom"] as const).map(k => (
-            <button key={k} type="button" className={`sec preset${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>
-              {{ week: "Weekly", month: "Monthly", custom: "Custom" }[k]}</button>))}
-        </div>
-        {kind === "week" && <select aria-label="Week" value={pick.week} onChange={e => setPick({ ...pick, week: e.target.value })}>
-          {weeks.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
-        {kind === "month" && <select aria-label="Month" value={pick.month} onChange={e => setPick({ ...pick, month: e.target.value })}>
-          {months.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
-        {kind === "custom" && <DateRangePicker label="Report dates" since={pick.since} until={pick.until} max={today} placeholder="Choose the dates"
-                                                onChange={(since, until) => setPick({ ...pick, since, until })} />}
-        <button type="button" onClick={get} disabled={busy}>
-          {busy ? <><Icon name="loader" className="spin" /> Preparing…</> : <><Icon name="download" /> Download report</>}</button>
-      </div>
-    </div>
   );
 }

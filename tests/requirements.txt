@@ -1,0 +1,4 @@
+pillow
+playwright
+pyarrow
+pytest

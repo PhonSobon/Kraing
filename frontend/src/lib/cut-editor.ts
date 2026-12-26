@@ -1,9 +1,9 @@
-// The waveform cut editor (Upload & Crop, and one package of a task): a canvas timeline with zoom, playback,
-// selection, cut / crop / merge / delete with undo, word timings and autosave. Plain TypeScript around the DOM
+// The waveform cut editor of a recording: a canvas timeline with zoom, playback,
+// selection, cut / crop / merge / delete with undo, and autosave. Plain TypeScript around the DOM
 // elements of <CutEditorPanel>: drawing 60 times a second is faster outside React. Pages follow it through the
 // hooks (structure changed, selection changed, status, save state) and call its methods.
 import { fmtT, r3 } from "./format";
-import type { Seg, Word } from "./types";
+import type { Seg } from "./types";
 
 const RULER = 24, WAVE_H = 120, MAX_PPS = 400;
 
@@ -27,19 +27,14 @@ export interface EditorHooks {
 }
 
 export interface EditorSession {
-  id: string;          // audio id
+  src: string;         // address of the sound
   name: string;
-  duration: number;    // seconds shown (a package: its crop)
+  duration: number;    // seconds shown
   offset: number;      // where 0 is in the audio file
 }
 
 let nextId = 1;
-export const newSeg = (o: Partial<Seg>): Seg => ({ id: nextId++, start: 0, end: 0, text: "", norm: "", normEdited: false,
-  role: "Narrator", words: null, wordsText: null, state: "pending", error: "", deleted: false, ...o });
-export const untouched = (s: Seg) => !!s.words && s.text === s.wordsText;   // text still matches the word timings
-const wordsToText = (ws: Word[]) => ws.map((w, j) => (j && w.sp ? " " : "") + w.text).join("");
-const gapTimes = (ws: Word[]) => ws.slice(1).map((w, j) => (ws[j].end + w.start) / 2);
-
+export const newSeg = (o: Partial<Seg>): Seg => ({ id: nextId++, start: 0, end: 0, text: "", deleted: false, ...o });
 export class CutEditor {
   session: EditorSession | null = null;
   segs: Seg[] = [];
@@ -138,8 +133,7 @@ export class CutEditor {
     this.undoStack.length = this.redoStack.length = 0;
     this.savePending = false;
     this.player.pause();
-    const src = `/api/audios/${session.id}/audio`;
-    if (!this.player.src.endsWith(src)) this.player.src = src;
+    this.player.src = session.src;
     this.el.zoom.value = "0";
     this.updateUndo(); this.showClock();
     this.el.hbar.scrollLeft = 0; this.looking = false;   // a package opens at its start
@@ -149,7 +143,7 @@ export class CutEditor {
   /** Replace all segments (open, or a new cut length) and select the first one */
   setSegments(list: Partial<Seg>[]) {
     nextId = Math.max(nextId, ...list.map(s => (s.id || 0) + 1));   // saved segments keep their ids
-    this.segs = list.map(s => newSeg({ ...s, state: s.state === "running" ? "pending" : (s.state || "pending") }));
+    this.segs = list.map(s => newSeg(s));
     this.sel = this.segs[0] || null;
     this.hooks.structure?.();
     this.hooks.select?.(this.sel);
@@ -174,8 +168,7 @@ export class CutEditor {
     clearTimeout(this.saveTimer);
     if (!this.session || !this.savePending) return;
     this.savePending = false;
-    const segments = JSON.parse(JSON.stringify(this.segs, (k, v) => k.startsWith("_") ? undefined : v))
-      .map((s: Seg) => ({ ...s, state: s.state === "running" ? "pending" : s.state }));
+    const segments = this.segs.map(s => ({ ...s }));
     this.hooks.saveState?.("Saving…");
     try {
       await this.hooks.save(segments);
@@ -216,18 +209,10 @@ export class CutEditor {
   // ---------- cut / merge / delete (all undoable) ----------
   private splitAt(a: Seg, t: number) {   // a -> a + b at time t; returns b
     t = r3(t);
-    const b = newSeg({ start: t, end: a.end, role: a.role, deleted: a.deleted });
-    if (untouched(a)) {      // split the recognized text by word timings
-      b.words = a.words!.filter(w => (w.start + w.end) / 2 >= t);
-      a.words = a.words!.filter(w => (w.start + w.end) / 2 < t);
-      [a, b].forEach(s => { s.text = s.wordsText = wordsToText(s.words!); s.state = "done"; s.normEdited = false; });
-    } else if (a.text) {
-      a.words = null;
-      this.setStatus(`The text stays in segment ${this.segs.indexOf(a) + 1} (it was edited or has no word timings) — fix it in the table.`);
-    }
+    const b = newSeg({ start: t, end: a.end, deleted: a.deleted });
+    if (a.text) this.setStatus(`The text stays in segment ${this.segs.indexOf(a) + 1}. Correct it in the list.`);
     a.end = t;
     this.segs.splice(this.segs.indexOf(a) + 1, 0, b);
-    [a, b].forEach(staleNorm);
     return b;
   }
 
@@ -299,17 +284,8 @@ export class CutEditor {
 
   private joinSegs(k: number) {
     const a = this.segs[k - 1], b = this.segs[k];
-    if (untouched(a) && untouched(b)) {
-      a.words = [...a.words!, ...b.words!.map((w, j) => j ? w : { ...w, sp: true })];
-      a.text = a.wordsText = wordsToText(a.words);
-    } else {
-      a.text = [a.text, b.text].filter(Boolean).join(" ");
-      a.words = null;
-    }
-    if (a.normEdited || b.normEdited) { a.norm = [a.norm, b.norm].filter(Boolean).join(" "); a.normEdited = true; }
-    else staleNorm(a);
-    a.state = a.text ? "done" : "pending";
-    a.error = "";
+    a.text = [a.text, b.text].filter(Boolean).join(" ");
+    if (b.before !== undefined) a.before = null;
     a.deleted = a.deleted && b.deleted;
     a.end = b.end;
     this.segs.splice(k, 1);
@@ -328,10 +304,10 @@ export class CutEditor {
   private afterStructure() { this.dirty(); this.updateUndo(); this.requestDraw(); this.hooks.structure?.(); }
 
   // ---------- undo / redo (cuts, merges, boundary moves, deletes) ----------
-  private snap = () => JSON.stringify({ segs: this.segs, sel: this.sel && this.sel.id }, (k, v) => k.startsWith("_") ? undefined : v);
+  private snap = () => JSON.stringify({ segs: this.segs, sel: this.sel && this.sel.id });
   private restore(str: string) {
     const o = JSON.parse(str);
-    this.segs = o.segs.map((s: Seg) => ({ ...s, state: s.state === "running" ? "pending" : s.state }));
+    this.segs = o.segs;
     this.sel = this.segs.find(s => s.id === o.sel) || null;
   }
   pushUndo(state = this.snap()) { this.undoStack.push(state); if (this.undoStack.length > 200) this.undoStack.shift(); this.redoStack.length = 0; this.updateUndo(); }
@@ -388,12 +364,6 @@ export class CutEditor {
       const y1 = Math.max(top, mid - hi * amp), y2 = Math.min(bot, mid - lo * amp);
       g.fillRect(x, y1, 1, Math.max(1, y2 - y1));
     }
-
-    // recognized words along the bottom
-    this.segs.forEach(s => {
-      if (!s.words || s.end < t0 || s.start > t1) return;
-      s.words.forEach((wd, j) => { g.fillStyle = j % 2 ? "#8fc4b2" : "#2e8b76"; g.fillRect(X(wd.start), bot - 5, Math.max(2, X(wd.end) - X(wd.start)), 4); });
-    });
 
     // boundaries (draggable) and the selected segment's edges
     this.segs.forEach((s, k) => {
@@ -494,21 +464,13 @@ export class CutEditor {
     }
     const a = this.segs[k - 1], b = this.segs[k];
     const before = this.snap(), old = b.start;
-    const gaps = gapTimes([...(a.words || []), ...(b.words || [])]);   // word gaps the line snaps to
     listen(ev => {
-      let t = this.tAt(ev);
-      if (!ev.altKey) { const tol = 8 / this.pps; gaps.forEach(gp => { if (Math.abs(gp - t) < tol) t = gp; }); }
+      const t = this.tAt(ev);
       a.end = b.start = r3(Math.min(b.end - 0.1, Math.max(a.start + 0.1, t)));
       this.hover = b.start; this.requestDraw();
     }, () => {
       if (b.start === old) return;
       this.pushUndo(before);
-      if (untouched(a) && untouched(b)) {   // words follow the boundary, so the text stays in sync
-        const all = [...a.words!, ...b.words!];
-        a.words = all.filter(w => (w.start + w.end) / 2 < b.start);
-        b.words = all.filter(w => (w.start + w.end) / 2 >= b.start);
-        [a, b].forEach(s => { s.text = s.wordsText = wordsToText(s.words!); staleNorm(s); });
-      }
       this.dirty();
       this.requestDraw();
       this.hooks.structure?.();
@@ -587,6 +549,3 @@ export class CutEditor {
     else if ((e.ctrlKey || e.metaKey) && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); this.redo(); }
   }
 }
-
-/** Text moved by a cut: drop the auto-normalized text; the package page makes it again from the annotation text */
-function staleNorm(s: Seg) { if (!s.normEdited) s.norm = ""; }

@@ -1,0 +1,25 @@
+/* Speech: the list of recordings and the clips of one */
+.speech-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; margin-bottom:16px; }
+.speech-head > :is(h1, .muted) { flex:1; margin:0; }
+.speech-drop { display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; height:auto; margin-bottom:20px; padding:32px 20px; border:2px dashed var(--border-2);
+               border-radius:12px; background:var(--card); color:var(--text); font-weight:400; white-space:normal; }
+.speech-drop:hover:not(:disabled), .speech-drop.over { border-color:var(--primary); background:var(--primary-soft); }
+.speech-drop .i { width:28px; height:28px; margin-bottom:6px; color:var(--primary); }
+.speech-drop b { font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+.speech-drop small { color:var(--muted); font-size:var(--fs-md); }
+.speech-list li { display:flex; align-items:center; }
+.tools .speech-list li > a { flex:1; min-width:0; }
+.speech-list b { overflow-wrap:anywhere; }
+.speech-list li > button { margin-right:12px; }
+.clips { list-style:none; margin:0; padding:0; }
+.clips li { display:flex; align-items:flex-start; gap:10px; padding:8px; border-radius:8px; }
+.clips li + li { border-top:1px solid var(--border); }
+.clips li.on { background:var(--primary-soft); }
+.clips li.out { opacity:.55; }
+.clip-no { width:48px; padding-top:4px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; }
+.clip-no small { display:block; color:var(--muted); font-weight:400; }
+.clip-text { flex:1; min-width:0; }
+.clip-text textarea { width:100%; min-height:38px; padding:6px 10px; font-size:16px; line-height:1.6; resize:vertical; field-sizing:content; }
+.clip-ai { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:4px; font-size:var(--fs-md); color:var(--text-2); }
+.pick { display:flex; align-items:baseline; gap:10px; margin:10px 0; }
+.confirm-actions [role=status] { margin-right:auto; }

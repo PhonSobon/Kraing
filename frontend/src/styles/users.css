@@ -8,14 +8,6 @@
 dialog.confirm .fld { margin-top:12px; }
 dialog.confirm .fld input { width:100%; }
 
-.members-dlg { width:min(560px, calc(100% - 32px)) !important; }
-.mem-groups { display:flex; flex-direction:column; gap:12px; margin-top:14px; max-height:55vh; overflow-y:auto; }
-.mem-group { border:1px solid var(--border); border-radius:var(--r); padding:8px 12px 10px; margin:0; }
-.mem-group legend { font-weight:600; font-size:var(--fs-md); padding:0 4px; }
-.mem-group label { display:flex; align-items:center; gap:8px; padding:4px 0; font-size:var(--fs-md); }
-.mem-group label .muted { margin-left:auto; font-size:var(--fs-xs); }
-.mem-claim p { margin:2px 0 4px; font-size:var(--fs-xs); }
-
 .user-table tr.inactive td { color:var(--muted); }
 .user-table td { vertical-align:middle; }
 .u-name { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }

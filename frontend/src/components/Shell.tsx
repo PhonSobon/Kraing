@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { api } from "@/lib/api";
+import { api, changePassword } from "@/lib/api";
 import { isStrong, MAX_PASSWORD } from "@/lib/password";
 import { roleInfo } from "@/lib/roles";
 import { Icon } from "./Icon";
@@ -82,9 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <div className="me-menu" role="menu">
                   <div className="me-who"><b>{me.name}</b><span className="muted">{me.username}</span></div>
                   <div className={`me-role r-${me.role}`}><b><span className="role-mark" /> {me.role_label}</b>{roleInfo(me.role)?.summary}</div>
-                  {me.role === "admin"
-                    ? <div className="me-note muted">Your password is set by the system (.env) and cannot be changed here.</div>
-                    : <button type="button" className="me-item" role="menuitem" onClick={() => { setMenu(false); setPw(true); }}>Change password</button>}
+                  <button type="button" className="me-item" role="menuitem" onClick={() => { setMenu(false); setPw(true); }}>Change password</button>
                   <div className="me-theme"><span>Theme</span><ThemeSwitch labels /></div>
                   <button type="button" className="me-item" role="menuitem" onClick={logout}>Sign out</button>
                 </div>
@@ -109,8 +107,8 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
   const ok = async () => {
     if (f.next !== f.again) return setErr("The two new passwords are not the same.");
     try {
-      await api("/api/auth/password", { current: f.current, new: f.next });
-      notify("Password changed. Other browsers logged in as you are logged out.", "success");
+      await changePassword(me.username, f.current, f.next);
+      notify("Password changed. Other browsers are signed out, and Claude Code must be connected again.", "success");
       onClose();
     } catch (e: any) { setErr(e.message); }
   };

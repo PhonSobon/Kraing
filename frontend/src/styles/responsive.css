@@ -8,14 +8,7 @@ img, video, canvas { max-width:100%; }
 
 /* grids never ask for a column wider than the screen */
 .cards { grid-template-columns:repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
-.dash-grid { grid-template-columns:repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
-.form-grid { grid-template-columns:repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
-.load-sources { grid-template-columns:repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
-.imp-grid { grid-template-columns:repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
 .act-cards { grid-template-columns:repeat(auto-fill, minmax(min(130px, 100%), 1fr)); }
-.imp-row .fld.grow { flex-basis:min(320px, 100%); }
-.imp-row .fld { flex-basis:min(220px, 100%); }
-.report-row select { min-width:min(260px, 100%); }
 .drp-field { min-width:min(250px, 100%); max-width:100%; }
 .drp-cal { width:min(300px, calc(100vw - 48px)); }
 
@@ -30,7 +23,6 @@ img, video, canvas { max-width:100%; }
 /* ---------- tablet ---------- */
 @media (max-width:1024px) {
   .main { padding:20px 16px 56px; }
-  .dash-grid { grid-template-columns:1fr; }
 }
 
 /* table columns that a small screen leaves out (the page behind the row has them) */
@@ -42,7 +34,6 @@ img, video, canvas { max-width:100%; }
   .panel { padding:14px; border-radius:var(--r); }
   .headcard { margin-bottom:14px; }
   .headcard h2 { font-size:18px; }
-  :is(.head-row, .act-head, .task-head) > div:first-child { min-width:0; flex-basis:100%; }
 
   /* top bar: only the current page in the breadcrumbs, a short save status */
   .appbar { gap:8px; padding:0 10px 0 4px; }
@@ -51,8 +42,8 @@ img, video, canvas { max-width:100%; }
   .me-menu { position:fixed; left:8px; right:8px; top:calc(var(--bar-h) + 4px); width:auto; }
 
   /* toolbars and filters: one control per line, full width */
-  .toolbar > .search, .toolbar .search input, .act-bar > input[type=search] { flex:1 1 100%; width:100%; }
-  .toolbar > select, .act-bar > select { flex:1 1 auto; }
+  .act-bar > input[type=search] { flex:1 1 100%; width:100%; }
+  .act-bar > select { flex:1 1 auto; }
   .filter-bar > * { flex:1 1 100%; max-width:none; }
   .filter-bar > button, .filter-bar > .count-note { flex:none; }
   .act-filters .chip { height:var(--h-sm); padding:0 10px; font-size:var(--fs-xs); }
@@ -61,8 +52,6 @@ img, video, canvas { max-width:100%; }
   .act-cards { grid-template-columns:1fr 1fr; gap:8px; }
   .act-card { padding:10px; }
   .act-card b { font-size:var(--fs-xl); }
-  .tc-tags { padding:12px 14px 0; }
-  .tc-body { padding:8px 14px 14px; }
 
   /* tables scroll edge to edge inside the panel */
   .panel > .table-wrap, .panel .table-wrap { margin-left:-14px; margin-right:-14px; border-left:0; border-right:0; border-radius:0; }
@@ -74,7 +63,6 @@ img, video, canvas { max-width:100%; }
   .u-name { white-space:normal; overflow-wrap:anywhere; }
   .u-role { width:128px; }
   .user-table .more > button { padding:0 10px; }
-  .dash-prog { width:100px; }
 
   /* the cut editor and the package page */
   .wavepanel { padding:10px; }
@@ -82,21 +70,14 @@ img, video, canvas { max-width:100%; }
   .controls .sep { display:none; }
   .controls input[type=range] { width:96px; }
   .clock { min-width:0; }
-  .pkg-foot { gap:8px; }
-  .pkg-foot > button { flex:1 1 auto; height:44px; }
-  .pkg-foot .pkg-need:empty { display:none; }
   .main:has(#pkgWorkView) { padding-bottom:0; }
   .wavebox + .hbar { display:none; }
   .fold > summary { margin:-14px; padding:14px; }
-  .review-bar { align-items:flex-start; padding:10px 12px; }
-  .rv { padding:12px; }
-  .rv-wave { flex-wrap:wrap; }
 
   /* dialogs: full-width buttons that are easy to tap */
-  dialog.confirm, dialog.push-dlg, dialog.spec { padding:18px; }
+  dialog.confirm { padding:18px; }
   .confirm-actions { flex-wrap:wrap; }
   .confirm-actions > button { flex:1 1 auto; }
-  .mem-groups { max-height:60vh; }
 
   /* date range: a sheet at the bottom of the screen */
   .drp-pop { position:fixed; left:8px; right:8px; top:auto; bottom:8px; max-height:85vh; overflow:auto; }
@@ -120,5 +101,3 @@ img, video, canvas { max-width:100%; }
 }
 
 /* home navbar with six links: compact between the full bar and the phone menu */
-@media (max-width:1180px) and (min-width:901px) {
-}

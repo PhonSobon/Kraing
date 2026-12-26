@@ -1,7 +1,6 @@
 /* Task page (packages = crops), shared filter bar, tabs, info box, data tables, status marks */
 .task-head { margin:0; }
 .head-acts { display:flex; flex-wrap:wrap; gap:8px; flex:none; }
-.task-status { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; color:var(--text-2); }
 button.back { flex:none; }
 
 /* filters: one row of equal controls, "Clear" at the end */
@@ -13,13 +12,6 @@ button.back { flex:none; }
 .filter-bar .spacer { flex:1 1 0; max-width:none; }
 
 /* tabs */
-.crop-tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:16px; overflow-x:auto; }
-.crop-tabs button { height:auto; background:none; color:var(--muted); border:0; border-bottom:2px solid transparent; border-radius:0;
-                    padding:10px 12px; margin-bottom:-1px; font-weight:500; }
-.crop-tabs button:hover:not(:disabled) { background:none; color:var(--text); }
-.crop-tabs button.on { color:var(--primary); border-bottom-color:var(--primary); }
-.crop-tabs .n { margin-left:2px; padding:0 8px; border-radius:999px; font-size:var(--fs-xs); background:var(--hover); color:var(--muted); line-height:20px; }
-.crop-tabs button.on .n { background:var(--primary-soft); color:var(--primary); }
 
 /* data tables (packages, clips, users, activity) */
 .table-wrap { position:relative; overflow-x:auto; border:1px solid var(--border); border-radius:var(--r); background:var(--card); }
@@ -29,9 +21,6 @@ button.back { flex:none; }
                 padding:10px 16px; border-bottom:1px solid var(--border); white-space:nowrap; }
 .pkg-table.fit { min-width:0; }
 .pkg-table tr.click { cursor:pointer; }
-.pkg-table tr.click:hover .pkg-name { color:var(--primary); }
-.pkg-name { overflow-wrap:anywhere; }
-.pkg-note { max-width:42ch; font-size:var(--fs-md); color:var(--err-text); }
 .pkg-table td { padding:12px 16px; border-bottom:1px solid var(--border); vertical-align:middle; }
 .pkg-table tbody tr:last-child td { border-bottom:0; }
 .pkg-table tbody tr:hover td { background:var(--soft); }
@@ -50,16 +39,8 @@ button.back { flex:none; }
 .st.running::before { background:var(--run); }
 .st.error::before { background:var(--err); }
 .st.review::before { background:var(--primary); }
-.pkg-empty { text-align:center; color:var(--muted); padding:48px 12px; }
-.pkg-empty-icon { color:var(--border-2); margin-bottom:8px; }
 
 /* status badge */
-.badge { display:inline-flex; align-items:center; font-size:var(--fs-xs); font-weight:500; padding:2px 8px; border-radius:999px;
-         background:var(--hover); color:var(--muted); white-space:nowrap; vertical-align:middle; }
-.badge.running { background:var(--run-soft); color:var(--run-text); }
-.badge.done { background:var(--ok-soft); color:var(--ok-text); }
-.badge.error { background:var(--err-soft); color:var(--err-text); }
-.badge.review { background:var(--primary-soft); color:var(--primary); }
 .req::after { content:"*"; color:var(--err); margin-left:2px; }
 
 /* long package names (Khmer + Latin with no spaces) wrap instead of widening the table */

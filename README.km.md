@@ -2,103 +2,44 @@
 
 [English](README.md) | **ខ្មែរ**
 
-កម្មវិធីតែមួយសម្រាប់បង្កើតទិន្នន័យភាសាខ្មែរ៖
+គេហទំព័រសម្រាប់បង្កើតទិន្នន័យភាសាខ្មែរ៖ **https://kraing.sobon-phon.me**
 
-- **សំឡេង (Speech)**៖ កាត់សំឡេងជាកំណាត់ខ្លីៗ ឱ្យម៉ាស៊ីនសរសេរអត្ថបទដំបូង រួចកែ និងពិនិត្យ។
-- **អក្សរដៃ (Handwriting)**៖ បញ្ចូលរូបភាព PDF ឬ ZIP ឱ្យ Claude អានអក្សរ រួចកែ និងពិនិត្យ។
+- **អក្សរដៃ (Handwriting)**៖ បញ្ចូលរូបភាព PDF ឬ ZIP ឱ្យ Claude Code របស់អ្នកអានអក្សរ រួចអ្នកកែ និងពិនិត្យ។
+- **សំឡេង (Speech)**៖ បញ្ចូលសំឡេង ក្រាំងកាត់ជាកំណាត់ខ្លីៗ រួចអ្នកស្ដាប់ និងសរសេរអត្ថបទ។
 
-## សូមអានមុនពេលចាប់ផ្ដើម
+## ទិន្នន័យរបស់អ្នកនៅឯណា
 
-- **បើក្រុមធ្វើការលើទិន្នន័យរួមគ្នា**៖ បើកក្រាំងលើកុំព្យូទ័រតែមួយគ្រឿងបានហើយ។ អ្នកផ្សេងទៀតគ្រាន់តែបើកអាសយដ្ឋានក្នុងកម្មវិធីរុករក (browser) មិនចាំបាច់ដំឡើងអ្វីទេ។ សូមមើល [docs/deploy.md](docs/deploy.md)។
-- **បើចង់បានក្រាំងផ្ទាល់ខ្លួន**៖ ធ្វើតាមជំហានខាងក្រោម។ គណនី និងទិន្នន័យនៅលើកុំព្យូទ័ររបស់អ្នកប៉ុណ្ណោះ។
+**រូបភាព សំឡេង និងអត្ថបទ នៅក្នុងកម្មវិធីរុករក (browser) របស់អ្នកប៉ុណ្ណោះ។** គេហទំព័ររក្សាទុកតែគណនី ការភ្ជាប់ Claude Code
+និងកំណត់ហេតុសកម្មភាព (នរណាធ្វើអ្វី ពេលណា ប៉ុន្មាន និងពីអាសយដ្ឋាន IP ណា)។
 
-## របៀបដំឡើង និងបើក (Windows)
+- **សូមរក្សាទុកឯកសារការងារញឹកញាប់**៖ ចុច **Export** រួចជ្រើស **A work file**។ បើលុបទិន្នន័យ browser ការងារនឹងបាត់។
+- បើប្តូរកុំព្យូទ័រ ឬ browser សូមបើកឯកសារការងារនោះនៅ **Upload**។
 
-### ១. ដំឡើងកម្មវិធីចាំបាច់ (ធ្វើតែម្ដង)
+## ចាប់ផ្ដើម
 
-បើក **PowerShell** រួចដំណើរការម្ដងមួយបន្ទាត់៖
+1. បើកគេហទំព័រ រួចចូលដោយឈ្មោះ និងពាក្យសម្ងាត់ដំបូងដែលអ្នកគ្រប់គ្រងឱ្យ។ បន្ទាប់មកដាក់ពាក្យសម្ងាត់ផ្ទាល់ខ្លួន។
+2. ជ្រើស **Handwriting** ឬ **Speech** រួចបញ្ចូលឯកសារ។
 
-```powershell
-winget install -e --id Python.Python.3.12
-winget install -e --id OpenJS.NodeJS.LTS
-winget install -e --id Git.Git
-winget install -e --id Gyan.FFmpeg
+## ភ្ជាប់ Claude Code
+
+ត្រូវមាន [Claude Code](https://claude.com/claude-code) និងគម្រោង Claude បង់ប្រាក់។ ធ្វើតែម្ដង៖
+
+```
+claude mcp add --transport http --scope user kraing https://kraing.sobon-phon.me/mcp
+claude mcp login kraing
 ```
 
-បន្ទាប់មក **បិទ PowerShell រួចបើកម្ដងទៀត**។
+Browser នឹងបើក។ ចុច **Allow**។ បន្ទាប់មក **ទុកក្រាំងបើកក្នុង browser** រួចសរសេរក្នុង Claude Code៖
 
-### ២. ទាញយកក្រាំង (ធ្វើតែម្ដង)
-
-```powershell
-cd ~
-git clone https://github.com/PhonSobon/Kraing.git
-cd Kraing
+```
+Draft the next 5 pages in Kraing
 ```
 
-### ៣. បើកក្រាំង
+ពិនិត្យ និងកែអត្ថបទ រួចចុច **Mark as reviewed**។ Claude ស្ដាប់សំឡេងមិនបានទេ ដូច្នេះក្នុង Speech មនុស្សជាអ្នកសរសេរ។
 
-```powershell
-.\start.bat
-```
+## អ្នកសរសេរ និងអ្នកពិនិត្យ
 
-អ្នកក៏អាចចុចពីរដងលើ `start.bat` ក្នុងថតបានដែរ។ លើកដំបូងអាចចំណាយពេល ១០ នាទី ឬយូរជាងនេះ។ សូមកុំបិទផ្ទាំងនោះ។
+1. អ្នកសរសេរចុច **Export** ជ្រើស **A work file** រួចផ្ញើ ZIP ទៅអ្នកពិនិត្យ។
+2. អ្នកពិនិត្យបើកវានៅ **Upload** កែ រួច Export ឬ Push ទៅ Hugging Face។
 
-### ៤. ចូលប្រើ
-
-1. បើក **http://localhost:3000**
-2. ឈ្មោះអ្នកប្រើ (User name)៖ `admin`
-3. ពាក្យសម្ងាត់ (Password)៖ បើកឯកសារ `.env` ក្នុងថតក្រាំងដោយ Notepad។ ពាក្យសម្ងាត់នៅបន្ទាប់ពី `ADMIN_PASSWORD=`
-4. ជ្រើស **Speech** ឬ **Handwriting**
-
-ដើម្បីបន្ថែមសមាជិក សូមបើក **Administration**, **Users and roles**, **Add user**។
-
-## ប្រើប្រចាំថ្ងៃ
-
-| ចង់ | ធ្វើដូចនេះ |
-|---|---|
-| បើក | ចុចពីរដងលើ `start.bat` |
-| បិទ | បិទផ្ទាំងក្រាំង |
-| រក្សាទុកទិន្នន័យបម្រុង | ចុចពីរដងលើ `backup.bat` |
-| យកកំណែថ្មី | បិទក្រាំង ដំណើរការ `git pull` ក្នុងថតក្រាំង រួចបើកឡើងវិញ |
-
-## ភ្ជាប់ Claude ដើម្បីអានអក្សរដៃ
-
-ត្រូវមានគម្រោង Claude បង់ប្រាក់។ គម្រោងឥតគិតថ្លៃប្រើមិនបានទេ។ មានតែកុំព្យូទ័រដែលបើកក្រាំងប៉ុណ្ណោះដែលត្រូវភ្ជាប់ Claude។
-
-1. ដំឡើង Claude Code ក្នុង PowerShell៖
-
-   ```powershell
-   irm https://claude.ai/install.ps1 | iex
-   ```
-
-2. បើក PowerShell ថ្មី រួចចូលគណនី៖
-
-   ```powershell
-   claude auth login
-   ```
-
-3. បិទក្រាំង រួចបើកឡើងវិញ។
-4. បើក **Handwriting** ជ្រើសទំព័រមួយ រួចចុច **Run draft page**។
-5. ពិនិត្យ និងកែអត្ថបទ រួចចុច **Mark as reviewed**។
-
-**Run draft page** សម្រាប់តែអ្នកគ្រប់គ្រង (Administrator) ប៉ុណ្ណោះ។ សមាជិកក្រុមម្នាក់ៗអាចភ្ជាប់ Claude Code
-របស់ខ្លួន៖ បើក **Handwriting** រួចចុច **Connect Claude Code**។
-
-ពេល Claude អានទំព័រណាមួយ រូបភាពនៃទំព័រនោះត្រូវបានផ្ញើទៅ Claude។
-
-Hugging Face និងការភ្ជាប់ផ្សេងទៀត៖ [docs/connect.md](docs/connect.md) (ភាសាអង់គ្លេស)។
-
-## ពេលមានបញ្ហា
-
-| អ្នកឃើញ | ធ្វើដូចនេះ |
-|---|---|
-| "Python was not found" | ធ្វើជំហានទី ១ ម្ដងទៀត រួចបើក PowerShell ថ្មី |
-| "Kraing needs node", "ffmpeg" ឬ "git" | ដំឡើងកម្មវិធីនោះតាមជំហានទី ១ រួចបើក PowerShell ថ្មី |
-| "Port 3000 is in use" | ក្រាំងប្រហែលជាបើករួចហើយ។ សូមបើក http://localhost:3000 |
-| "could not be installed" | ពិនិត្យអ៊ីនធឺណិត រួចបើកម្ដងទៀត |
-| "Claude Code is not signed in" | ដំណើរការ `claude auth login` រួចសាកម្ដងទៀត |
-| "Your Claude plan's usage limit is reached" | រង់ចាំ។ **Run draft pages** នឹងបន្តដោយខ្លួនឯង |
-
-**កុំចែករំលែកឯកសារ `.env`** ព្រោះវាមានពាក្យសម្ងាត់របស់អ្នក។
-
-បើនៅតែមានបញ្ហា សូមសរសេរនៅ [GitHub Issues](https://github.com/PhonSobon/Kraing/issues) ហើយចម្លងសារដែលអ្នកឃើញមកជាមួយ។
+ជំនួយបន្ថែម៖ [docs/connect.md](docs/connect.md) (ភាសាអង់គ្លេស)។

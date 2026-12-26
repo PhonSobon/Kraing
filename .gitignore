@@ -1,24 +1,25 @@
-# Python
-__pycache__/
-*.pyc
-.venv/
-venv/
-
-# Uploaded audio and generated crops
-data/
-
-# Web app
 node_modules/
 .next/
-.next-test/
+frontend/out/
+.wrangler/
+next-env.d.ts
 *.tsbuildinfo
 
-.pytest_cache/
-
-# Made by backup.bat
-backups/
-
-# Local settings and editors
+# Local settings, tests and editors
 .env
+.dev.vars
+__pycache__/
+.pytest_cache/
 .idea/
-*.egg-info/
+
+# Work files and datasets are never part of the code
+*.zip
+
+# Left from the laptop version (branch "laptop"): private data that must never be committed
+data/
+backups/
+tools/
+backend/
+.venv/
+*.db
+*.sqlite*
