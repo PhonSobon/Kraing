@@ -42,6 +42,10 @@
 @media (prefers-reduced-motion:reduce) { .nav-tool .caret .i { transition:none; } }
 
 /* Connect Claude Code */
+.connect-chip { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:var(--fs-md); white-space:nowrap; text-decoration:none; }
+.connect-chip.on { color:var(--primary-text); font-weight:600; }
+.connect-chip:hover span { text-decoration:underline; }
+@media (max-width:520px) { .connect-chip span { display:none; } }
 .connect > p { max-width:65ch; margin:0 0 20px; color:var(--text-2); }
 .connect-steps { display:grid; gap:20px; margin:24px 0 0; padding-left:22px; }
 .connect-copy { display:flex; align-items:center; gap:12px; margin-top:8px; padding:8px 8px 8px 16px; border:1px solid var(--border); border-radius:8px; background:var(--card); }

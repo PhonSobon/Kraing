@@ -75,6 +75,15 @@ select { height: 36px; padding-block: 0; line-height: normal; }
 a.btn { text-decoration: none; }
 .say { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 10px 10px 10px 16px; border: 1px solid var(--rule); border-radius: 8px; background: var(--ledge); }
 .say code { flex: 1; min-width: 0; font: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.claude-chip { display: flex; align-items: center; gap: 6px; font-size: var(--small); color: var(--quiet); white-space: nowrap; text-decoration: none; }
+.claude-chip:hover span { text-decoration: underline; }
+.claude-chip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.claude-chip path { display: none; }
+.claude-chip.on { color: var(--mat-dark); font-weight: 600; }
+.claude-chip.on circle { fill: var(--mat); stroke: var(--mat); }
+.claude-chip.on path { display: inline; stroke: #fff; stroke-width: 2; }
+#claudeMany { width: 5em; margin: 0 4px; }
+#claudeDialog summary { cursor: pointer; color: var(--quiet); font-size: var(--small); }
 .job { font-size: var(--small); color: var(--quiet); white-space: nowrap; }
 
 /* three areas: the sheet gets the most room, because comparing is the work */

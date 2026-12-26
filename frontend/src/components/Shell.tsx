@@ -6,7 +6,7 @@ import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 
 import { api, changePassword } from "@/lib/api";
 import { isStrong } from "@/lib/password";
 import { roleInfo } from "@/lib/roles";
-import { ConnectWelcome, LATER } from "./Connect";
+import { ConnectChip, ConnectWelcome, LATER } from "./Connect";
 import { Icon } from "./Icon";
 import { BrandName, Logo } from "./Logo";
 import { PasswordRules } from "./PasswordRules";
@@ -76,6 +76,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className={`save-state${save.kind === "err" ? " err" : ""}`}>
               {save.text && save.kind === "ok" && <Icon name="check" />}{save.text && save.kind === "err" && <Icon name="alert" />}{save.text}
             </span>
+            <ConnectChip />
             <ThemeSwitch className="bar-theme" />
             <div className="me">
               <button className="avatar" type="button" aria-haspopup="menu" aria-label="Your account" title={`${me.name} (${me.role_label})`}

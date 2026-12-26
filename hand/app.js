@@ -29,7 +29,7 @@ const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? "" : "s"}`;
 const item = (id) => items.find((i) => i.id === id);
 const isDirty = () => edits !== savedEdits;
 
-function touch() { edits++; renderDirty(); }
+function touch() { edits++; renderDirty(); if (ann?.status === "todo") sayHere(); }
 function renderDirty() { $("unsaved").textContent = isDirty() ? "Unsaved changes" : ""; }
 
 function toast(msg, { bad = false, ms = 2600 } = {}) {
@@ -57,6 +57,7 @@ async function loadList() {
   items = data.items.map((it, k) => ({ ...it, n: k + 1 }));
   renderProgress();
   renderList();
+  renderClaude();
 }
 
 function renderProgress() {
@@ -240,7 +241,8 @@ async function finish(status, message) {
   try {
     await save(status);
     warnedReview = null;
-    toast(message + (next ? "" : " This was the last page in the list."));
+    const left = items.some((it) => ["todo", "auto", "error"].includes(it.status));
+    toast(message + (next ? "" : left ? " This was the last page in the list." : " Every page is done. Now click Push to Hugging Face."), next ? {} : { ms: 6000 });
     if (next && current === was) await open(next);
   } catch (e) { complain(e); }
 }
@@ -261,7 +263,8 @@ function undo() {
 }
 
 // ---------- the person's own Claude Code ----------
-const sayHere = () => api("POST", "api/here", { image: current }).catch(() => {});  // open_page does not take the page that is open here
+// open_page does not take the page that a person works on. A page that is only shown, without any line, is free for Claude.
+const sayHere = () => api("POST", "api/here", { image: ann?.lines.length || isDirty() ? current : null }).catch(() => {});
 setInterval(sayHere, 20000);
 
 // Claude saved a draft, or another tab changed something: show it in the list, and on the screen if nothing is unsaved.
@@ -288,34 +291,75 @@ async function showDrafted() {
   if (now.rev > ann.rev && now.image === current && !isDirty()) show(current, now);
 }
 
-let connected = null, relayOn = false;
+let connected = null, relayOn = false, words = "", run = null;      // run: { ids: Set of the pages that wait for Claude, all }
 onRelay((on) => { relayOn = on; renderClaude(); });
+async function lookClaude() {
+  try { connected = (await api("GET", "/api/connect")).connections.length > 0; } catch { return; }      // no internet: keep what was known
+  renderClaude();
+}
+const isTodo = (it) => it.status === "todo";
+const drafted = () => Math.min(run.all, run.ids.size - items.filter((it) => isTodo(it) && run.ids.has(it.id)).length);
 function renderClaude() {
+  const done = run ? drafted() : 0, over = !!run && done >= run.all;
+  $("claudeChip").hidden = connected === null;
+  $("claudeChip").classList.toggle("on", !!connected);
+  $("claudeChipText").textContent = !connected ? "Connect Claude" : run && !over ? `Claude: ${fmt(done)} of ${fmt(run.all)}` : "Claude connected";
+  $("claudeChip").title = connected ? "Your Claude Code is connected to Kraing" : "Your Claude Code is not connected yet";
+  if (over && !run.told) { run.told = true; if (!$("claudeDialog").open) toast(`Claude is done: ${plural(run.all, "page")} to review.`, { ms: 6000 }); }
   if (!$("claudeDialog").open) return;
   $("claudeState").textContent = connected === null ? "Checking the connection…" : !connected ? "Your Claude Code is not connected yet."
-    : !relayOn ? "This page is connecting…" : "Ready. Say this to your Claude Code:";
+    : over ? `Done: ${plural(run.all, "page")} drafted. Now review ${run.all === 1 ? "it" : "them"}.` : run ? `${fmt(done)} of ${plural(run.all, "page")} drafted.`
+    : !relayOn ? "This page is connecting…" : "✓ Your Claude Code is connected.";
   $("claudeState").classList.toggle("fail", connected === false);
-  $("claudeSay").hidden = !connected;
+  $("claudeSay").hidden = !connected || over;
   $("claudeConnect").hidden = connected !== false;
+  $("claudeRun").hidden = !connected || over;
+  $("claudeRun").textContent = run ? "Open Claude again" : "Run";
+  $("claudeReview").hidden = !over;
 }
-async function askClaude(words) {
-  $("claudeText").textContent = words;
-  connected = null;
+/** `ids`: the pages Claude may read; `say(n)`: the words for n of them. */
+function askClaude(ids, say) {
+  const many = $("claudeMany");
+  run = null;
+  $("claudeManyRow").hidden = ids.length === 1;
+  $("claudeOf").textContent = `of ${plural(ids.length, "new page")}`;
+  many.max = ids.length; many.value = Math.min(ids.length, 20);
+  const count = () => Math.max(1, Math.min(ids.length, Math.round(+many.value) || 1));
+  const write = () => {
+    words = say(count());
+    $("claudeText").textContent = words;
+    $("claudeRun").href = "claude-cli://open?q=" + encodeURIComponent(words);      // starts Claude Code with these words
+  };
+  many.oninput = write;
+  many.onchange = () => { many.value = count(); };
+  write();
+  const start = () => { if (!run && ids.every((id) => item(id)?.status === "todo")) run = { ids: new Set(ids), all: count() }; $("claudeManyRow").hidden = true; renderClaude(); };
+  $("claudeRun").onclick = start;
+  $("claudeCopy").onclick = () => navigator.clipboard.writeText(words).then(() => { start(); $("claudeCopy").textContent = "Copied"; setTimeout(() => ($("claudeCopy").textContent = "Copy"), 2000); }, complain);
   if (!$("claudeDialog").open) ask($("claudeDialog"));
   renderClaude();
-  try { connected = (await api("GET", "/api/connect")).connections.length > 0; } catch (e) { $("claudeState").textContent = e.message; return; }
-  renderClaude();
+  lookClaude();
 }
-$("claudeCopy").onclick = () => navigator.clipboard.writeText($("claudeText").textContent).then(() => { $("claudeCopy").textContent = "Copied"; setTimeout(() => ($("claudeCopy").textContent = "Copy"), 2000); }, complain);
+$("claudeReview").onclick = () => {
+  $("claudeDialog").close();
+  $("filter").value = "auto";
+  renderList();
+  const first = items.find((it) => it.status === "auto" && run?.ids.has(it.id)) || items.find((it) => it.status === "auto");
+  if (first) open(first.id);
+};
+window.addEventListener("focus", lookClaude);
+lookClaude();
 $("btnClaude").onclick = () => {
-  const n = items.filter((it) => ["todo", "error"].includes(it.status)).length;
-  if (!n) return toast(items.length ? "Every page is drafted already." : "Upload pages first.");
-  askClaude(`Draft ${n === 1 ? "the next page" : `the next ${Math.min(n, 5)} pages`} in Kraing`);
+  if (run && drafted() < run.all) { ask($("claudeDialog")); return renderClaude(); }      // still working: show how far it is
+  const ids = items.filter(isTodo).map((it) => it.id);
+  if (!ids.length) return toast(items.length ? "Claude has read every page already." : "Upload pages first.");
+  askClaude(ids, (n) => (n === 1 ? "Draft the next page in Kraing" : `Draft the next ${n} pages in Kraing, one after another, without asking me in between`));
 };
 async function draftPage() {
   if (!ann) return;
   try { if (isDirty()) await save(); } catch (e) { return complain(e); }
-  askClaude(ann.lines.length ? `Draft the page "${current}" in Kraing again and replace its lines` : `Draft the page "${current}" in Kraing`);
+  const again = ann.lines.length > 0, id = current;
+  askClaude([id], () => (again ? `Draft the page "${id}" in Kraing again and replace its lines` : `Draft the page "${id}" in Kraing`));
 }
 onStep((text) => { $("job").hidden = !text; $("jobText").textContent = text; });
 
@@ -737,7 +781,7 @@ function renderState() {
     f.textContent = ann.error;
     p.append(f);
   }
-  $("btnAuto").textContent = n ? "Draft again" : "Draft with Claude";
+  $("btnAuto").textContent = n ? "Run Claude again" : "Run Claude";
   $("btnAuto").hidden = n === 0;
   $("btnSort").disabled = n < 2;
   $("btnCheckAll").hidden = !unsure;

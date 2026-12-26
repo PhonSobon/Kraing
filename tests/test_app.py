@@ -524,6 +524,44 @@ def test_hub_push(people, way):
     a.errors[:] = [e for e in a.errors if "401" not in e and "404" not in e]
 
 
+def test_run_claude(people):
+    """Upload, Run, Claude drafts, review: the way through the website."""
+    a = people()
+    g = a.page
+    a.go("/tools")
+    expect(g.locator(".connect-chip")).to_have_text("Connect Claude")
+    ask = connect(a)
+    a.go("/tools/handwriting")
+    expect(g.locator(".connect-chip.on")).to_have_text("Claude connected")
+    a.go("/handwriting?open=upload")
+    g.set_input_files("#uploadFiles", [payload(f"{n}.jpg", photo(mark=n)) for n in (21, 22, 23)])
+    g.click("#uploadGo")
+    g.click("#uploadDraft")
+    expect(g.locator("#claudeChip.on")).to_have_text("Claude connected")
+    expect(g.locator("#claudeState")).to_contain_text("is connected")
+    expect(g.locator("#claudeMany")).to_have_value("3")
+    g.fill("#claudeMany", "2")
+    link = urllib.parse.urlparse(g.get_attribute("#claudeRun", "href"))
+    assert link.scheme == "claude-cli" and urllib.parse.parse_qs(link.query)["q"][0].startswith("Draft the next 2 pages in Kraing")
+    if os.environ.get("SHOT"):
+        g.wait_for_timeout(400); g.screenshot(path=os.environ["SHOT"])
+    g.evaluate("addEventListener('click', (e) => { if (e.target.closest('#claudeRun')) e.preventDefault() })")      # there is no Claude Code here
+    g.click("#claudeRun")
+    expect(g.locator("#claudeState")).to_have_text("0 of 2 pages drafted.")
+    names = []
+    for n in range(2):
+        page = ask("open_page")[1]
+        names.append(page["page"])
+        assert not ask("save_draft", page=page["page"], rev=page["rev"], lines=[{"box": [60, 80, 700, 170], "text": TEXTS[0]}])[3]
+        expect(g.locator("#claudeState")).to_contain_text(["1 of 2 pages drafted", "Done: 2 pages drafted"][n])
+    assert names[0].endswith("21.jpg")                     # also the page that is on the screen, if nobody has worked on it
+    g.click("#claudeReview")
+    expect(g.locator("#list button")).to_have_count(2)
+    expect(g.locator("#lines textarea")).to_have_value(TEXTS[0])
+    g.click("#btnReview")
+    expect(g.locator("#progressText")).to_contain_text("1 of 3 pages reviewed")
+
+
 def test_claude_drafts(people):
     a = people()
     g = a.page
@@ -533,11 +571,15 @@ def test_claude_drafts(people):
     upload(a, ("1.jpg", photo()), ("2.jpg", photo(TEXTS[:1], 7)), ("big.jpg", photo(mark=8, size=(3024, 4032))))
     counts = ask("list_pages")[1]["counts"]
     assert counts["todo"] == 3
-    _, page, pictures, bad = ask("open_page")              # not the page that is open on the screen
+    draw_lines(g, TEXTS[:1])
+    g.wait_for_timeout(500)
+    _, page, pictures, bad = ask("open_page")              # not the page that the person works on
     assert not bad and page["page"].endswith("2.jpg")
     seen = Image.open(io.BytesIO(pictures[0]))
     assert seen.size == (page["photo"]["width"], page["photo"]["height"])
     assert Image.open(io.BytesIO(ask("zoom_page", page=page["page"], box=[50, 60, 400, 150])[2][0])).width > 300
+    while g.locator("#btnUndo").is_enabled():
+        g.click("#btnUndo")
     line = {"box": [60, 80, 700, 170], "text": TEXTS[0]}
     assert ask("save_draft", page=page["page"], rev=page["rev"] + 5, lines=[line])[3]
     assert not ask("save_draft", page=page["page"], rev=page["rev"], lines=[line])[3]

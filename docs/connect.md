@@ -15,6 +15,7 @@ Your browser opens. Sign in to Kraing and click **Allow**. Kraing never sees you
 
 You can ask, for example:
 
+- Upload pages, click **Run Claude**, choose how many pages, click **Run**, and press **Enter** in the Claude Code window. Or write it yourself:
 - `Draft the next 5 pages in Kraing`
 - `Draft the page uploads/1.jpg in Kraing`
 - `Correct the typing mistakes in my recording in Kraing`

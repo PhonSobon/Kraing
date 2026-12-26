@@ -23,9 +23,10 @@
   </div>
 
   <div class="bar-actions">
+    <a class="claude-chip" id="claudeChip" href="/connect" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2.1 2.1L11 6.2"/></svg><span id="claudeChipText"></span></a>
     <span class="job" id="job" role="status" hidden><span id="jobText"></span></span>
     <button class="btn" id="btnUpload" title="Add photos, PDF or ZIP files, or open a work file">Upload</button>
-    <button class="btn" id="btnClaude" title="Let your own Claude Code read pages">Draft with Claude</button>
+    <button class="btn" id="btnClaude" title="Let your own Claude Code read the new pages">Run Claude</button>
     <button class="btn" id="btnExport">Export</button>
     <button class="btn" id="btnHub">Push to Hugging Face</button>
     <button class="btn" id="btnKeys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
@@ -66,13 +67,13 @@
       <button class="btn check-all" id="btnCheckAll" title="Clear every yellow Check mark on this page, after you have checked the lines" hidden>Check all done</button>
       <button class="ghost" id="btnUndo" title="Undo (Ctrl+Z)" disabled>Undo</button>
       <button class="ghost" id="btnSort" title="Number the lines from top to bottom">Sort lines</button>
-      <button class="btn" id="btnAuto" title="Let your own Claude Code read this page (Ctrl+K)">Draft with Claude</button>
+      <button class="btn" id="btnAuto" title="Let your own Claude Code read this page (Ctrl+K)">Run Claude</button>
     </div>
     <ol class="lines" id="lines"></ol>
     <div class="empty" id="empty" hidden>
       <p>No lines on this page yet.</p>
       <p>Let your own Claude Code draft them, or drag across a line on the photo to add it yourself.</p>
-      <button class="btn primary" id="btnAutoEmpty">Draft with Claude</button>
+      <button class="btn primary" id="btnAutoEmpty">Run Claude</button>
     </div>
     <div class="sheet-foot">
       <button class="ghost" id="btnSkip" title="Leave this page out of the dataset">Skip page</button>
@@ -102,22 +103,28 @@
     <ul class="up-list" id="uploadList" hidden></ul>
     <div class="up-foot" id="uploadFoot" hidden>
       <p id="uploadText" role="status"></p>
-      <button type="button" class="btn primary" id="uploadDraft" hidden>Draft with Claude</button>
+      <button type="button" class="btn primary" id="uploadDraft" hidden>Run Claude</button>
       <button class="btn primary" id="uploadGo" disabled>Add</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="claudeDialog" aria-labelledby="claudeTitle">
-  <h2 id="claudeTitle">Draft with Claude Code</h2>
+  <h2 id="claudeTitle">Run Claude</h2>
   <p id="claudeState" role="status"></p>
   <div id="claudeSay" hidden>
-    <div class="say"><code id="claudeText"></code><button type="button" class="btn" id="claudeCopy">Copy</button></div>
-    <p class="hint">Keep this page open while Claude works. Its drafts appear in the list, and you review them.</p>
+    <label id="claudeManyRow">Pages to read <input type="number" id="claudeMany" min="1" inputmode="numeric"> <span id="claudeOf"></span></label>
+    <p class="hint">Claude Code opens in a new window. Press <b>Enter</b> there to start, and keep this page open.</p>
+    <details><summary>Nothing opened?</summary>
+      <p class="hint">Start Claude Code yourself and paste this:</p>
+      <div class="say"><code id="claudeText"></code><button type="button" class="btn" id="claudeCopy">Copy</button></div>
+    </details>
   </div>
   <div class="dialog-actions">
-    <a class="btn primary" id="claudeConnect" href="/connect" hidden>Connect Claude Code</a>
     <button type="button" class="ghost" data-close>Close</button>
+    <a class="btn primary" id="claudeConnect" href="/connect" hidden>Connect Claude Code</a>
+    <a class="btn primary" id="claudeRun" hidden>Run</a>
+    <button type="button" class="btn primary" id="claudeReview" hidden>Review the drafts</button>
   </div>
 </dialog>
 
