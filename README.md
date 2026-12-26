@@ -99,7 +99,7 @@ claude auth login                          # sign in with your browser
 
 Start Kraing again, open a page in **Handwriting** and click **Run draft page**. Only the administrator can do this.
 
-**Your team:** each person connects their own Claude Code or ChatGPT under **Handwriting**, **Connect your AI**.
+**Your team:** each person connects their own Claude Code under **Handwriting**, **Connect Claude Code**.
 
 **[docs/connect.md](docs/connect.md)** has every step, also for macOS, Linux and servers, for Hugging Face, and help when something
 does not work.

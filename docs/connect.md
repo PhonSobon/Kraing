@@ -16,7 +16,7 @@ Speech needs no account. Its model, kiri-asr, runs on your own computer and is d
 Every person can connect their own AI and use their own plan. It can open pages and save drafts. It cannot mark a page as reviewed,
 delete, export or push. Kraing never sees your Claude or ChatGPT password, and they never see your Kraing password.
 
-In Kraing, open **Handwriting**, **Connect your AI** to copy these steps with your own address.
+For Claude Code, open **Handwriting**, **Connect Claude Code** in Kraing to copy the steps with your own address.
 
 **Claude Code**
 

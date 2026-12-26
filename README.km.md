@@ -81,8 +81,8 @@ cd Kraing
 4. បើក **Handwriting** ជ្រើសទំព័រមួយ រួចចុច **Run draft page**។
 5. ពិនិត្យ និងកែអត្ថបទ រួចចុច **Mark as reviewed**។
 
-**Run draft page** សម្រាប់តែអ្នកគ្រប់គ្រង (Administrator) ប៉ុណ្ណោះ។ សមាជិកក្រុមម្នាក់ៗអាចភ្ជាប់ Claude Code ឬ ChatGPT
-របស់ខ្លួន៖ បើក **Handwriting** រួចចុច **Connect your AI**។
+**Run draft page** សម្រាប់តែអ្នកគ្រប់គ្រង (Administrator) ប៉ុណ្ណោះ។ សមាជិកក្រុមម្នាក់ៗអាចភ្ជាប់ Claude Code
+របស់ខ្លួន៖ បើក **Handwriting** រួចចុច **Connect Claude Code**។
 
 ពេល Claude អានទំព័រណាមួយ រូបភាពនៃទំព័រនោះត្រូវបានផ្ញើទៅ Claude។
 
