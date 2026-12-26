@@ -483,7 +483,7 @@ def test_speech(people):
     boxes.nth(0).fill("សួរស្តី"); boxes.nth(0).press("Enter")
     expect(boxes.nth(1)).to_be_focused()
     boxes.nth(1).fill("អរគុន")
-    expect(g.locator(".save-state")).to_contain_text("saved", timeout=10_000)
+    expect(g.locator(".save-state")).to_contain_text("All changes saved", timeout=10_000)
     name = ask("list_recordings")[1]["recordings"][0]
     assert name["with_text"] == 2
     clips = ask("read_clips", recording=name["recording"])[1]["clips"]
@@ -496,7 +496,7 @@ def test_speech(people):
     g.locator(".clip-ai").nth(1).get_by_role("button", name="Take back").click()
     g.locator(".clip-ai").first.get_by_role("button", name="Keep").click()
     expect(boxes.nth(1)).to_have_value("អរគុន")
-    expect(g.locator(".save-state")).to_contain_text("saved", timeout=10_000)
+    expect(g.locator(".save-state")).to_contain_text("All changes saved", timeout=10_000)
     g.wait_for_timeout(1200)
     a.go("/speech")
     expect(g.locator(".speech-list")).to_contain_text(f"2 of {many} clips with text")
