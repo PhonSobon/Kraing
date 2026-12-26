@@ -68,6 +68,8 @@ All lines of a page, and all clips of a recording, are in the same split (80% tr
 
 ## Administrator
 
+An administrator can change their own user name and password in the menu at the top right.
+
 **Administration** has **Users and roles** (add people, give a new first password, deactivate) and **Activity** (who did what, with a file for Excel).
 The numbers for uploads, reviews and exports are reported by each person's browser.
 

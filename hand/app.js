@@ -1282,7 +1282,7 @@ window.addEventListener("beforeunload", (e) => { if (isDirty() || uploading) { e
     const { user } = await api("GET", "/api/auth/me");
     if (!user || user.must_change) return void (location.href = user ? "/change-password" : "/login");
     setUser(user);
-    await useAccount(user.username);
+    await useAccount(user.home);
     startRelay();
     warm();
     await loadList();

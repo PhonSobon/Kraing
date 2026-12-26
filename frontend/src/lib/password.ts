@@ -1,5 +1,4 @@
-// What a strong password needs, shown while typing. The server checks the same list (PASSWORD_RULES in
-// backend/auth/users.py) and has the last word.
+// What a strong password needs, shown while typing. The server gets only a key made from the password, so the check is here.
 export const MAX_PASSWORD = 12;
 
 export const PASSWORD_RULES: { text: string; ok: (pw: string, username: string) => boolean }[] = [

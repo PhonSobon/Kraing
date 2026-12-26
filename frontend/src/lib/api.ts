@@ -22,8 +22,9 @@ export async function passwordKey(username: string, password: string): Promise<s
   const { salt } = await api<{ salt: string }>("/api/auth/salt", { username });
   return keyOf(password, salt);
 }
-export async function changePassword(username: string, current: string, next: string) {
+/** Without `next` the password stays; without `name` the user name stays. */
+export async function changePassword(username: string, current: string, next: string, name = username) {
   if (current === next) throw new Error("Choose a password different from the current one.");
-  return api("/api/auth/password", { current: await passwordKey(username, current), ...(await newPassword(next)) });
+  return api("/api/auth/password", { current: await passwordKey(username, current), ...(next && await newPassword(next)), ...(name !== username && { username: name }) });
 }
 export { newPassword };

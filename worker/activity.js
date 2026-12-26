@@ -3,7 +3,7 @@ import { address, now } from './auth.js'
 
 /** action: [what the Activity page says, what `amount` counts]. */
 export const ACTIONS = {
-  login: ['Signed in'], 'login.failed': ['Wrong password'], logout: ['Signed out'], 'password.change': ['Changed own password'],
+  login: ['Signed in'], 'login.failed': ['Wrong password'], logout: ['Signed out'], 'password.change': ['Changed own password'], 'user.rename': ['Changed own user name'],
   'user.create': ['Added a user'], 'user.update': ['Changed a user'], 'user.delete': ['Deleted a user'],
   'ai.connect': ['Connected an AI app'], 'ai.disconnect': ['Disconnected an AI app'],
   'ai.open': ['Claude opened a page', 'page'], 'ai.draft': ['Claude drafted a page', 'page'], 'ai.speech': ['Claude corrected clips', 'clip'],

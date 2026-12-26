@@ -33,7 +33,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // the work is in this browser; the relay lets the person's own Claude Code reach it while a page is open
-    const open = async (me: Me) => { await useAccount(me.username).catch(() => {}); startRelay(); setMe(me); };
+    const open = async (me: Me) => { await useAccount(me.home).catch(() => {}); startRelay(); setMe(me); };
     getJson<{ user: Me | null }>("/api/auth/me")
       .then(j => !j.user ? router.replace("/login") : j.user.must_change ? router.replace("/change-password") : open(j.user))
       .catch(() => router.replace("/login"));

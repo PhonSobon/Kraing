@@ -5,9 +5,9 @@ export class Problem extends Error {
 const STORES = ['pages', 'photos', 'recordings', 'audio', 'info']
 let opened = null
 
-export function useAccount(username) {
+export function useAccount(home) {
   opened ??= new Promise((ok, fail) => {
-    const r = indexedDB.open('kraing-' + username, 1)
+    const r = indexedDB.open('kraing-' + home, 1)
     r.onupgradeneeded = () => { for (const s of STORES) r.result.createObjectStore(s, s === 'info' ? undefined : { keyPath: 'id' }) }
     r.onsuccess = () => {
       r.result.onversionchange = () => { r.result.close(); opened = null }

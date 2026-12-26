@@ -64,6 +64,23 @@ test('accounts', async () => {
   assert.equal((await admin('GET', '/api/users')).json.users.length, 3)
 })
 
+test('a new user name', async () => {
+  const k = await kraing(), admin = await k.browser('admin'), dara = await k.browser('dara'), change = (b, data) => b('POST', '/api/auth/password', { current: KEY, ...data })
+  const home = (await admin('GET', '/api/auth/me')).json.user.home
+  assert.equal((await change(dara, { username: 'boss' })).status, 403)
+  assert.equal((await change(admin, { username: 'dara' })).status, 400)
+  assert.equal((await change(admin, { username: 'a b' })).status, 400)
+  assert.equal((await admin('POST', '/api/auth/password', { current: 'no', username: 'boss' })).status, 400)
+  assert.equal((await change(admin, { username: 'Boss' })).status, 200)
+  const me = (await admin('GET', '/api/auth/me')).json.user
+  assert.deepEqual([me.username, me.home, me.role], ['boss', home, 'admin'])           // still signed in, and the work is still found
+  await k.browser('boss')
+  await assert.rejects(k.browser('admin'))
+  assert.ok((await admin('GET', '/api/activity?username=boss')).json.entries.some((e) => e.detail === 'admin is now boss'))
+  await admin('POST', '/api/users', { username: 'admin', role: 'annotator', ...NEW })
+  assert.notEqual((await admin('GET', '/api/users')).json.users.find((u) => u.username === 'admin').home, home)      // never the work of somebody else
+})
+
 test('the activity log', async () => {
   const k = await kraing(), admin = await k.browser('admin'), dara = await k.browser('dara')
   for (const n of [1, 1, 3]) await dara('POST', '/api/activity', { action: 'hand.review', amount: n, detail: 'secret.jpg' })

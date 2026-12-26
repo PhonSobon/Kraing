@@ -321,6 +321,32 @@ def test_accounts_and_activity(people, chrome, site):
     assert f'"{bopha}"' in table and FIRST not in table and OWN not in table
     p.context.close()
 
+    # an administrator chooses another user name, and the work in the browser stays
+    name = "boss" + secrets.token_hex(3)
+    admin.api("POST", "/api/users", {"username": name, "role": "admin", "salt": "ab" * 16, "key": key_of(FIRST, "ab" * 16)})
+    p = Person(chrome, site)
+    b = p.page
+    p.go("/login")
+    b.fill("#lgUser", name); b.fill("#lgPass", FIRST); b.click("#lgOk")
+    b.wait_for_url("**/change-password**")
+    expect(b.get_by_label("User name")).to_have_value(name)
+    for n, value in enumerate([name + "x", FIRST, OWN, OWN]):
+        b.locator("form input").nth(n).fill(value)
+    b.locator("form button[type=submit]").click()
+    b.wait_for_url("**/tools")
+    upload(p, ("1.jpg", photo()))
+    p.go("/tools")
+    b.locator(".avatar").click(); b.get_by_role("menuitem", name="Change user name or password").click()
+    b.locator("dialog[open] input").nth(0).fill(name + "y"); b.locator("dialog[open] input").nth(1).fill(OWN)
+    with b.expect_navigation():
+        b.locator("dialog[open]").get_by_role("button", name="Change", exact=True).click()
+    b.locator(".avatar").click()
+    expect(b.locator(".me-who")).to_contain_text(name + "y")
+    p.go("/handwriting")
+    expect(b.locator("#list button")).to_have_count(1)
+    assert not p.errors
+    p.context.close()
+
 
 def test_hand_upload_review_export(people):
     a = people()

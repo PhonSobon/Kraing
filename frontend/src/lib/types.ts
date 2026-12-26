@@ -1,7 +1,7 @@
 export type Role = "admin" | "manager" | "annotator" | "inspector";   // inspector = the reviewer
 
 export interface Me {
-  username: string; name: string; role: Role; role_label: string; active: boolean; permissions: string[]; created: string;
+  username: string; home: string; name: string; role: Role; role_label: string; active: boolean; permissions: string[]; created: string;
   /** still the first password from the administrator: must choose their own */
   must_change: boolean; last_login?: string | null; last_seen?: string | null;
 }

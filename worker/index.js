@@ -29,7 +29,7 @@ const CSP = (scripts) => [`default-src 'self'`, `script-src 'self' 'wasm-unsafe-
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } })
 const profile = (u) => ({
-  username: u.username, name: u.name, role: u.role, role_label: ROLES[u.role][0], active: !!u.active, must_change: !!u.must_change,
+  username: u.username, home: u.home ?? u.username, name: u.name, role: u.role, role_label: ROLES[u.role][0], active: !!u.active, must_change: !!u.must_change,
   permissions: u.role === 'admin' ? ['users.manage'] : [], created: u.created, last_login: u.last_login, last_seen: u.last_seen,
 })
 const nameOf = (v) => (typeof v === 'string' ? v : '').trim().toLowerCase().slice(0, 32)
@@ -47,6 +47,12 @@ async function object(request) {
   try { data = JSON.parse(await body(request)) } catch (e) { if (e instanceof Refused) throw e }
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Refused(400, 'Send an object')
   return data
+}
+async function newName(db, v) {
+  const username = nameOf(v)
+  if (!/^[a-z0-9][a-z0-9._-]{1,31}$/.test(username)) throw new Refused(400, 'A user name has 2 to 32 letters a-z, digits, dots, _ or -')
+  if (await db.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first()) throw new Refused(400, 'This user name exists already')
+  return username
 }
 async function account(db, username) {
   const user = await db.prepare('SELECT * FROM users WHERE username = ?').bind(nameOf(decodeURIComponent(username))).first()
@@ -88,10 +94,21 @@ const ROUTES = [
     const data = await object(request)
     await auth.limit(db, `password:${user.id}`, 10, 900)
     if (!(await auth.matches(user, String(data.current)))) throw new Refused(400, 'The current password is wrong')
-    const { salt, hash } = await auth.secret(data)
-    await db.batch([db.prepare('UPDATE users SET password_salt = ?, password_hash = ?, must_change = 0 WHERE id = ?').bind(salt, hash, user.id), ...(await auth.endAll(db, user.id, request))])
-    await log(db, request, user, 'password.change')
-    await closePages(env, user)
+    const steps = [], rename = data.username !== undefined && nameOf(data.username) !== user.username
+    if (rename) {
+      if (user.role !== 'admin') throw new Refused(403, 'Only an administrator can change a user name')
+      const username = await newName(db, data.username)
+      steps.push(db.prepare('UPDATE users SET username = ? WHERE id = ?').bind(username, user.id),
+        db.prepare('UPDATE activity SET username = ? WHERE username = ?').bind(username, user.username))      // the log stays with the person
+    }
+    if (data.key || user.must_change) {
+      const { salt, hash } = await auth.secret(data)
+      steps.push(db.prepare('UPDATE users SET password_salt = ?, password_hash = ?, must_change = 0 WHERE id = ?').bind(salt, hash, user.id), ...(await auth.endAll(db, user.id, request)))
+    }
+    if (steps.length) await db.batch(steps)
+    const now = rename ? { ...user, username: nameOf(data.username) } : user
+    if (rename) await log(db, request, now, 'user.rename', { detail: `${user.username} is now ${now.username}` })
+    if (data.key) { await log(db, request, now, 'password.change'); await closePages(env, user) }
     return { ok: true }
   }],
 
@@ -100,11 +117,9 @@ const ROUTES = [
     roles: Object.entries(ROLES).map(([id, [label, description]]) => ({ id, label, description })),
   })],
   ['POST', '/api/users', 'admin', async ({ db, request, user }) => {
-    const data = await object(request), username = nameOf(data.username)
-    if (!/^[a-z0-9][a-z0-9._-]{1,31}$/.test(username)) throw new Refused(400, 'A user name has 2 to 32 letters a-z, digits, dots, _ or -')
-    if (await db.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first()) throw new Refused(400, 'This user name exists already')
+    const data = await object(request), username = await newName(db, data.username)
     const { salt, hash } = await auth.secret(data)
-    const made = await db.prepare('INSERT INTO users (username, name, role, password_salt, password_hash, created) VALUES (?,?,?,?,?,?) RETURNING *')
+    const made = await db.prepare('INSERT INTO users (username, name, role, password_salt, password_hash, created, home) VALUES (?,?,?,?,?,?,lower(hex(randomblob(8)))) RETURNING *')
       .bind(username, fullName(data.name, username), role(data.role), salt, hash, auth.now()).first()
     await log(db, request, user, 'user.create', { detail: `${username}, ${ROLES[made.role][0]}` })
     return json(profile(made), 201)

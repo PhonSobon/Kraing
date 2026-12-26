@@ -82,7 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <div className="me-menu" role="menu">
                   <div className="me-who"><b>{me.name}</b><span className="muted">{me.username}</span></div>
                   <div className={`me-role r-${me.role}`}><b><span className="role-mark" /> {me.role_label}</b>{roleInfo(me.role)?.summary}</div>
-                  <button type="button" className="me-item" role="menuitem" onClick={() => { setMenu(false); setPw(true); }}>Change password</button>
+                  <button type="button" className="me-item" role="menuitem" onClick={() => { setMenu(false); setPw(true); }}>{me.role === "admin" ? "Change user name or password" : "Change password"}</button>
                   <div className="me-theme"><span>Theme</span><ThemeSwitch labels /></div>
                   <button type="button" className="me-item" role="menuitem" onClick={logout}>Sign out</button>
                 </div>
@@ -102,32 +102,37 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
   const { me } = useSession();
   const ref = useRef<HTMLDialogElement>(null);
   const [f, setF] = useState({ current: "", next: "", again: "" });
+  const [name, setName] = useState(me.username);
   const [err, setErr] = useState("");
+  const renamed = name !== me.username;
   useEffect(() => { ref.current?.showModal(); }, []);
   const ok = async () => {
     if (f.next !== f.again) return setErr("The two new passwords are not the same.");
     try {
-      await changePassword(me.username, f.current, f.next);
+      await changePassword(me.username, f.current, f.next, name);
+      if (renamed) return location.reload();
       notify("Password changed. Other browsers are signed out, and Claude Code must be connected again.", "success");
       onClose();
     } catch (e: any) { setErr(e.message); }
   };
   return (
     <dialog className="confirm" ref={ref} onClose={onClose}>
-      <h3>Change password</h3>
+      <h3>{me.role === "admin" ? "Change user name or password" : "Change password"}</h3>
+      {me.role === "admin" && <label className="fld"><span>User name</span>
+        <input autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} value={name} onChange={e => setName(e.target.value.trim().toLowerCase())} /></label>}
       <label className="fld"><span>Current password</span>
         <input type="password" autoComplete="current-password" autoFocus value={f.current} onChange={e => setF({ ...f, current: e.target.value })} /></label>
-      <label className="fld"><span>New password</span>
+      <label className="fld"><span>New password{me.role === "admin" && " (leave empty to keep it)"}</span>
         <input type="password" autoComplete="new-password" maxLength={MAX_PASSWORD} value={f.next}
                onChange={e => setF({ ...f, next: e.target.value })} /></label>
-      <PasswordRules password={f.next} username={me.username} />
+      {(f.next || me.role !== "admin") && <PasswordRules password={f.next} username={name} />}
       <label className="fld"><span>New password again</span>
         <input type="password" autoComplete="new-password" maxLength={MAX_PASSWORD} value={f.again}
                onChange={e => setF({ ...f, again: e.target.value })} /></label>
       <div className="errmsg">{err}</div>
       <div className="confirm-actions">
         <button type="button" className="sec" onClick={onClose}>Cancel</button>
-        <button type="button" disabled={!f.current || !isStrong(f.next, me.username) || !f.again} onClick={ok}>Change</button>
+        <button type="button" disabled={!f.current || !name || (f.next || !renamed ? !isStrong(f.next, name) || !f.again : false)} onClick={ok}>Change</button>
       </div>
     </dialog>
   );

@@ -10,7 +10,7 @@ You need Node.js 24, a Cloudflare account and a domain on it.
 3. In `wrangler.jsonc`, write your own address as `pattern` (keep `/*`) and your domain as `zone_name`. The address needs a DNS record with the
    orange cloud in your Cloudflare zone; for a new address add `AAAA`, your name, `100::`
 4. `npm run db`
-5. Write `ADMIN_USERNAME` and `ADMIN_PASSWORD` into a file `.env`, then `npm run admin`. Run it again to give the administrator a new password
+5. Write `ADMIN_USERNAME` and `ADMIN_PASSWORD` into a file `.env`, then `npm run admin`. Run it again to give the administrator a new password; add `-- --first` to make them choose their own at the next sign-in
 6. `npm run deploy`
 
 For a new version: `git pull`, `npm ci`, `npm run db`, `npm run deploy`.

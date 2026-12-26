@@ -38,7 +38,7 @@ export async function kraing() {
   }
   const hash = await sha256(`${SALT}:${KEY}`)
   for (const [name, role] of [['admin', 'admin'], ['dara', 'annotator'], ['sok', 'inspector']])
-    env.DB.sqlite.prepare("INSERT INTO users (username, name, role, must_change, password_salt, password_hash, created) VALUES (?,?,?,0,?,?,'2026-01-01T00:00:00Z')").run(name, name, role, SALT, hash)
+    env.DB.sqlite.prepare("INSERT INTO users (username, name, role, must_change, password_salt, password_hash, created, home) VALUES (?,?,?,0,?,?,'2026-01-01T00:00:00Z',?)").run(name, name, role, SALT, hash, name)
   /** A browser: keeps its cookie, and sends its Origin. */
   const browser = async (who, key = KEY) => {
     let cookie = ''
