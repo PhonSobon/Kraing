@@ -10,10 +10,11 @@
     ] },
   { "id": "handwriting", "km": "អក្សរដៃ", "name": "Handwriting", "icon": "file", "perm": "handwriting.review",
     "features": [
-      {"href": "/handwriting?show=auto", "label": "Review pages", "text": "Correct the lines and text that Claude wrote.", "icon": "check-circle", "external": true},
+      {"href": "/handwriting?show=auto", "label": "Review pages", "text": "Correct the lines and text of the drafts.", "icon": "check-circle", "external": true},
       {"href": "/handwriting?show=reviewed", "label": "Reviewed pages", "text": "Look again at the pages that are done.", "icon": "list-checks", "external": true},
       {"href": "/handwriting?open=upload", "label": "Upload pages", "text": "Add photos, PDF or ZIP files.", "icon": "upload", "perm": "handwriting.manage", "external": true},
-      {"href": "/handwriting?open=draft", "label": "Run draft pages", "text": "Let Claude read the pages that are not started.", "icon": "recognize", "perm": "handwriting.manage", "external": true},
+      {"href": "/handwriting?open=draft", "label": "Run draft pages", "text": "Let Claude read the pages that are not started.", "icon": "recognize", "perm": "handwriting.draft", "external": true},
+      {"href": "/connect", "label": "Connect your AI", "text": "Let your own Claude Code or ChatGPT draft pages.", "icon": "user-check"},
       {"href": "/handwriting?open=moved", "label": "Moved-out pages", "text": "See math and other pages that were taken out, and bring them back.", "icon": "inbox", "perm": "handwriting.manage", "external": true},
       {"href": "/handwriting?open=export", "label": "Export", "text": "Save line images and text on this computer.", "icon": "download", "perm": "handwriting.manage", "external": true},
       {"href": "/handwriting?open=push", "label": "Push to Hugging Face", "text": "Send the reviewed lines to your dataset.", "icon": "database", "perm": "handwriting.manage", "external": true}

@@ -8,7 +8,11 @@ import { Icon } from "@/components/Icon";
 import { api, getJson } from "@/lib/api";
 import type { Me } from "@/lib/types";
 
-const next = (u: Me) => u.must_change ? "/change-password" : "/tools";
+// after the sign-in: back to the page where an AI app asks to connect, and to no other address
+const next = (u: Me) => {
+  const to = new URLSearchParams(location.search).get("next") || "";
+  return u.must_change ? "/change-password" : to.startsWith("/allow?") ? to : "/tools";
+};
 
 export default function LoginPage() {
   const router = useRouter();

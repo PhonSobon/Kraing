@@ -35,7 +35,7 @@ def test_reviewer_can_review(shared, env):
     env.seed("1.jpg")
     c = visitor(shared, token(), Origin=f"https://{HOST}")
     assert c.get("/").status_code == c.get("/static/app.js").status_code == c.get("/api/file/1.jpg").status_code == 200
-    assert c.get("/api/me").json() == {"owner": False, "name": "dara"}
+    assert c.get("/api/me").json() == {"owner": False, "draft": False, "name": "dara"}
     page = c.get("/api/annotation/1.jpg").json()
     assert c.post("/api/crops/1.jpg", json={"lines": page["lines"]}).status_code == 200
     r = c.put("/api/annotation/1.jpg", json={**page, "status": "reviewed"})

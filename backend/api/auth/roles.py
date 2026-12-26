@@ -33,7 +33,8 @@ PERMISSIONS = {
     "dataset.review": _STAFF | _WORKERS,                     # accept / reject / fix clips of assigned datasets
     "dataset.bulk_accept": _STAFF | {"inspector"},
     "handwriting.review": _STAFF | _WORKERS,                 # read, fix and accept handwriting pages
-    "handwriting.manage": _STAFF,                            # upload, draft with Claude, move pages, export, push
+    "handwriting.manage": _STAFF,                            # upload, move pages, export, push
+    "handwriting.draft": {"admin"},                          # drafts inside Kraing use the Claude plan of the computer's owner
 }
 assert all(roles <= _ALL for roles in PERMISSIONS.values())
 

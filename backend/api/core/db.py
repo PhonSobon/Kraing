@@ -102,6 +102,28 @@ class DuplicateIgnore(Base):
     at: Mapped[str] = mapped_column(Stamp)
 
 
+class AiConnection(Base):
+    """An AI app (Claude Code, ChatGPT) that a person connected to Kraing (api/auth/connect.py)."""
+    __tablename__ = "ai_connections"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    username: Mapped[str] = mapped_column(String(32), index=True)
+    app: Mapped[str] = mapped_column(String(60))
+    client: Mapped[str] = mapped_column(String(64))              # hash of the client_id
+    sv: Mapped[int] = mapped_column(Integer)                     # User.sv when it was connected
+    created: Mapped[str] = mapped_column(Stamp)
+    last_used: Mapped[str] = mapped_column(Stamp)
+
+
+class AiToken(Base):
+    """A token of a connection; only the hash is kept."""
+    __tablename__ = "ai_tokens"
+    hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    connection: Mapped[str] = mapped_column(ForeignKey("ai_connections.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))                # "access" | "refresh"
+    until: Mapped[int] = mapped_column(Integer, index=True)      # seconds since 1970
+    used: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 def init_app(app):
     """Connect to DATABASE_URL and create the missing tables."""
     url = app.config["DATABASE_URL"]

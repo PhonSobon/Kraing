@@ -18,7 +18,7 @@ let opening = 0;                 // number of the latest open() call; older ones
 let saving = Promise.resolve();  // saves run one after another
 let warnedReview = null;         // page whose unchecked lines were already pointed out
 let clean = { key: "", images: [], places: [], views: [] };  // line images from the server, as export writes them
-let me = { owner: true, name: "" };  // the server decides what a reviewer may do; this only hides buttons
+let me = { owner: true, draft: true, name: "" };  // the server decides what a reviewer may do; this only hides buttons
 let others = [], busyPages = new Set();  // people on this page, and pages other people have open
 const drafting = new Set();      // pages Claude is reading now
 
@@ -293,7 +293,7 @@ setInterval(async () => {
 // ---------- Claude ----------
 async function draftWithClaude() {
   const id = current, page = ann;
-  if (!page || !me.owner || drafting.has(id)) return;
+  if (!page || !me.draft || drafting.has(id)) return;
   if (page.lines.length && !confirm("Replace the lines on this page with a new draft from Claude? You can undo this.")) return;
   drafting.add(id);
   renderState();
@@ -426,7 +426,7 @@ $("menuDialog").onclick = async (e) => {
 /** ?show=reviewed shows only those pages, ?open=upload opens that window. */
 async function followLink(search) {
   const link = new URLSearchParams(search), show = link.get("show"), start = MENU_LINK[link.get("open")];
-  if (start && me.owner) return $(start).click();
+  if (start && me.owner && (start !== "btnBatch" || me.draft)) return $(start).click();
   if (!STATUS_NAME[show]) return;
   $("filter").value = show;
   $("search").value = "";
@@ -515,7 +515,7 @@ function renderUpload(summary = "") {
   $("uploadGo").disabled = !wait.length || uploading;
   $("uploadGo").hidden = !!summary;
   $("uploadGo").textContent = uploading ? "Uploading…" : wait.length ? `Upload ${plural(wait.length, "file")}` : "Upload";
-  $("uploadDraft").hidden = !summary || !picked.some((u) => u.added);
+  $("uploadDraft").hidden = !me.draft || !summary || !picked.some((u) => u.added);
   $("uploadText").textContent = summary || (uploading ? "You can close this window. The upload goes on." : wait.length ? `${sizeText(size)} in all` : "");
 }
 /** Like api(), but tells how much of the file was sent. */
@@ -1402,13 +1402,14 @@ window.addEventListener("beforeunload", (e) => { if (isDirty() || uploading) { e
       throw e;
     });
     document.body.classList.toggle("reviewer", !me.owner);
+    document.body.classList.toggle("no-draft", !me.draft);
     $("whoAmI").textContent = me.owner ? "" : `Signed in as ${me.name}`;
     await Promise.all([loadList(), sayHere()]);
     if (!me.owner) { $("filter").value = "auto"; renderList(); }
     // a link of the menu: ?show=reviewed shows only those pages, ?open=upload opens that window
     const link = new URLSearchParams(location.search), show = link.get("show"), start = MENU_LINK[link.get("open")];
     if (STATUS_NAME[show]) { $("filter").value = show; renderList(); }
-    if (start && me.owner) $(start).click();
+    if (start && me.owner && (start !== "btnBatch" || me.draft)) $(start).click();
     let wanted = "";
     try { wanted = decodeURIComponent(location.hash.slice(1)); } catch { /* damaged link */ }
     const first = item(wanted) || items.find((i) => i.status === show && !busyPages.has(i.id)) || items.find((i) => i.status === "auto" && !busyPages.has(i.id)) || items.find((i) => i.status === "auto") || items.find((i) => i.status === "todo") || items[0];

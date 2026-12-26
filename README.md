@@ -97,7 +97,9 @@ irm https://claude.ai/install.ps1 | iex    # install Claude Code, then open a ne
 claude auth login                          # sign in with your browser
 ```
 
-Start Kraing again, open a page in **Handwriting** and click **Run draft page**.
+Start Kraing again, open a page in **Handwriting** and click **Run draft page**. Only the administrator can do this.
+
+**Your team:** each person connects their own Claude Code or ChatGPT under **Handwriting**, **Connect your AI**.
 
 **[docs/connect.md](docs/connect.md)** has every step, also for macOS, Linux and servers, for Hugging Face, and help when something
 does not work.
@@ -108,8 +110,9 @@ See **[docs/deploy.md](docs/deploy.md)**: from your own computer with `share.bat
 
 ### Who may do what with handwriting
 
-Administrators and project managers can do everything. Annotators and reviewers can correct and review pages; uploading, running
-drafts, exporting and pushing are for managers only.
+Administrators and project managers can do everything. Annotators and reviewers can correct and review pages; uploading,
+exporting and pushing are for managers only. **Run draft page** uses the Claude plan of the computer, so it is for the administrator
+only. Everybody can connect their own AI.
 
 ### Add another tool
 

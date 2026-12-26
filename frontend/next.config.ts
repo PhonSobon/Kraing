@@ -23,6 +23,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${API_URL}/api/:path*` },
+      // a person's own Claude Code or ChatGPT (backend/api/auth/connect.py, tools/handwriting/hw_annotator/mcp.py)
+      ...["oauth-protected-resource", "oauth-protected-resource/mcp", "oauth-authorization-server"].map(p =>
+        ({ source: `/.well-known/${p}`, destination: `${API_URL}/.well-known/${p}` })),
+      { source: "/oauth/:path*", destination: `${API_URL}/oauth/:path*` },
+      { source: "/mcp", destination: `${HANDWRITING_URL}/mcp` },
       { source: "/handwriting", destination: `${HANDWRITING_URL}/` },
       { source: "/handwriting/:path*", destination: `${HANDWRITING_URL}/:path*` },
     ];

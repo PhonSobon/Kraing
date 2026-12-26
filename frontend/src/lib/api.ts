@@ -16,7 +16,7 @@ async function handle<T>(r: Response): Promise<T> {
   if (r.status === 403 && j.error === "Choose your own password first" && typeof window !== "undefined") {
     location.href = "/change-password";          // signed in with the default password
   }
-  if (!r.ok) throw new ApiError(j.error || `HTTP ${r.status}`, r.status, !!j.fatal);
+  if (!r.ok) throw new ApiError(j.error_description || j.error || `HTTP ${r.status}`, r.status, !!j.fatal);
   return j as T;
 }
 

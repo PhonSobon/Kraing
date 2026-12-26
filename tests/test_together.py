@@ -6,6 +6,8 @@
 Uses the ports 5100, 5200 and 3000, so stop Kraing first. Or use others: build the web app with API_URL and
 HANDWRITING_URL of KRAING_TEST_PORTS=api,handwriting,web, and NEXT_DIST=.next-test to keep the build of a running Kraing. KRAING_REAL_ASR=1 also runs the real speech model.
 """
+import base64
+import hashlib
 import io
 import os
 import re
@@ -15,6 +17,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import wave
 from pathlib import Path
@@ -123,9 +126,9 @@ def test_admin_uses_both_tools(kraing, browser):
     # Handwriting shows its own features, in the page and in the menu, and none of Speech
     hand.click()
     page.wait_for_url("**/tools/handwriting")
-    expect(page.locator(".features li")).to_have_count(7)
+    expect(page.locator(".features li")).to_have_count(8)
     expect(page.locator(".nav-sub")).to_have_count(1)
-    expect(page.locator(".nav-sub a")).to_have_count(7)
+    expect(page.locator(".nav-sub a")).to_have_count(8)
     shot(page, "handwriting_features")
     # each link opens its own window of the tool
     for name, window in (("Run draft pages", "#batchDialog"), ("Moved-out pages", "#removedDialog"), ("Export", "#exportDialog"),
@@ -230,6 +233,75 @@ def test_admin_uses_both_tools(kraing, browser):
     assert not problems
 
 
+def test_connect_your_own_ai(kraing, browser):
+    """An app registers, the person signs in and allows it in the browser, the app drafts a page, and is disconnected."""
+    problems, back = [], "http://localhost:9/callback"
+    app = browser.new_context().request
+    say = lambda token=None, **m: app.post(WEB + "/mcp", data={"jsonrpc": "2.0", "id": 1, **m},
+                                           headers={"Authorization": f"Bearer {token}"} if token else {})
+    r = say(method="tools/list")
+    where = re.search(r'resource_metadata="([^"]+)"', r.headers["www-authenticate"])[1]
+    assert r.status == 401 and where == WEB + "/.well-known/oauth-protected-resource/mcp"
+    assert app.get(where).json() == {**app.get(where).json(), "resource": WEB + "/mcp", "authorization_servers": [WEB]}
+    meta = app.get(WEB + "/.well-known/oauth-authorization-server").json()
+    client = app.post(meta["registration_endpoint"], data={"client_name": "Claude Code", "redirect_uris": [back]}).json()["client_id"]
+    proof = "p" * 64
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b"=").decode()
+    link = meta["authorization_endpoint"] + "?" + urllib.parse.urlencode({
+        "response_type": "code", "client_id": client, "redirect_uri": back, "state": "abc", "code_challenge": challenge,
+        "code_challenge_method": "S256", "resource": WEB + "/mcp"})
+
+    ctx = browser.new_context(viewport={"width": 1366, "height": 768})
+    ctx.set_default_timeout(20000)
+    came = []
+    ctx.route("http://localhost:9/**", lambda route: (came.append(route.request.url), route.fulfill(body="done")))
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.goto(link)
+    page.wait_for_url("**/login?next=**")
+    page.locator("#lgUser").fill("admin")
+    page.locator("#lgPass").fill(ADMIN)
+    page.locator("#lgOk").click()
+    expect(page.locator("h1")).to_have_text("Connect Claude Code?")
+    shot(page, "allow")
+    page.get_by_role("button", name="Allow").click()
+    page.wait_for_url("http://localhost:9/**")
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(came[-1]).query)
+    assert q["state"] == ["abc"] and q["iss"] == [WEB]
+    token = app.post(meta["token_endpoint"], form={"grant_type": "authorization_code", "code": q["code"][0], "client_id": client,
+                                                   "redirect_uri": back, "code_verifier": proof}).json()["access_token"]
+    use = lambda name, **a: say(token, method="tools/call", params={"name": name, "arguments": a}).json()["result"]
+    got = use("open_page", page="2.jpg")["content"]
+    assert got[0]["type"] == "image" and '"rev": 0' in got[1]["text"]
+    assert not use("save_draft", page="2.jpg", rev=0, lines=[{"box": [30, 50, 410, 70], "text": "សាលារៀន"}])["isError"]
+    page.goto(WEB + "/handwriting#2.jpg")
+    expect(page.get_by_label("Text of line 1", exact=True)).to_have_value("សាលារៀន")
+
+    page.goto(WEB + "/tools/handwriting")
+    page.locator(".features").get_by_role("link", name="Connect your AI").click()
+    page.wait_for_url("**/connect")
+    expect(page.locator(".connect-steps")).to_contain_text(f"claude mcp add --transport http --scope user kraing {WEB}/mcp")
+    expect(page.locator(".nav-sub .on")).to_have_text("Connect your AI")
+    expect(page.locator(".connect-list li")).to_have_count(1)
+    shot(page, "connect")
+    page.get_by_role("button", name="ChatGPT").click()
+    expect(page.locator(".connect")).to_contain_text("needs the internet address")
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.get_by_role("button", name="Codex").click()
+    no_sideways_scroll(page)
+    shot(page, "connect_phone")
+    page.get_by_role("button", name="Disconnect").click()
+    expect(page.locator(".connect-list")).to_have_count(0)
+    assert say(token, method="tools/list").status == 401
+    # a changed link gives no Allow button, and no other address can be opened after the sign-in
+    page.goto(link.replace("localhost%3A9", "evil.example"))
+    expect(page.get_by_role("alert").first).to_contain_text("not the one it registered")
+    expect(page.get_by_role("button", name="Allow")).to_have_count(0)
+    page.goto(WEB + "/login?next=//evil.example")
+    page.wait_for_url("**/tools")
+    assert not problems
+
+
 def test_reviewer_and_visitor(kraing, browser):
     problems = []
     admin = sign_in(browser, "admin", ADMIN, problems)
@@ -249,7 +321,7 @@ def test_reviewer_and_visitor(kraing, browser):
     page.goto(WEB + "/tools/admin")
     page.wait_for_url("**/tools")
     page.locator('[data-tool="handwriting"]').click()
-    expect(page.locator(".features li")).to_have_count(2)
+    expect(page.locator(".features li")).to_have_count(3)
     page.goto(WEB + "/handwriting?open=upload")
     expect(page.locator("#whoAmI")).to_have_text("Signed in as dara")
     expect(page.locator("#uploadDialog")).to_be_hidden()
@@ -410,7 +482,7 @@ def test_home_login_phone_and_dark(kraing, browser):
     no_sideways_scroll(phone)
     shot(phone, "phone")
     phone.locator('[data-tool="handwriting"]').click()
-    expect(phone.locator(".features li")).to_have_count(7)
+    expect(phone.locator(".features li")).to_have_count(8)
     no_sideways_scroll(phone)
     shot(phone, "phone_features")
     phone.set_viewport_size({"width": 1366, "height": 768})

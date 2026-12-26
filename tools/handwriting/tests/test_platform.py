@@ -6,7 +6,8 @@ from hw_annotator.platform import Platform, PlatformDown
 from hw_annotator.server import create_app
 
 PEOPLE = {
-    "session=boss": {"username": "boss", "permissions": ["handwriting.review", "handwriting.manage"]},
+    "session=boss": {"username": "boss", "permissions": ["handwriting.review", "handwriting.manage", "handwriting.draft"]},
+    "session=lead": {"username": "lead", "permissions": ["handwriting.review", "handwriting.manage"]},
     "session=dara": {"username": "dara", "permissions": ["handwriting.review"]},
     "session=new": {"username": "new", "must_change": True, "permissions": ["handwriting.review", "handwriting.manage"]},
     "session=other": {"username": "other", "permissions": ["task.annotate"]},
@@ -32,8 +33,8 @@ def test_nobody_enters_without_signing_in(inside):
 
 def test_manager_may_do_everything_and_reviewer_only_review(inside, env):
     boss, dara = inside("boss"), inside("dara")
-    assert boss.get("/api/me").json() == {"owner": True, "name": "boss"}
-    assert dara.get("/api/me").json() == {"owner": False, "name": "dara"}
+    assert boss.get("/api/me").json() == {"owner": True, "draft": True, "name": "boss"}
+    assert dara.get("/api/me").json() == {"owner": False, "draft": False, "name": "dara"}
     env.seed("1.jpg")
     page = dara.get("/api/annotation/1.jpg").json()
     assert dara.put("/api/annotation/1.jpg", json={**page, "status": "reviewed"}).json()["reviewed_by"] == "dara"
@@ -43,6 +44,15 @@ def test_manager_may_do_everything_and_reviewer_only_review(inside, env):
     assert boss.post("/api/export").status_code == 200
     assert boss.post("/api/here", json={"image": "1.jpg"}).json()["others"] == []
     assert dara.post("/api/here", json={"image": "1.jpg"}).json()["others"] == ["boss"]
+
+
+def test_only_the_administrator_uses_the_plan_of_this_computer(inside, env):
+    lead = inside("lead")
+    assert lead.get("/api/me").json() == {"owner": True, "draft": False, "name": "lead"}
+    assert lead.post("/api/export").status_code == 200 and lead.get("/api/job").status_code == 200
+    for url in ("/api/auto/1.jpg", "/api/auto-batch", "/api/auto-stop"):
+        assert lead.post(url).status_code == 403
+    assert inside("boss").post("/api/auto/1.jpg").status_code == 200
 
 
 def test_other_websites_are_refused(inside, env):

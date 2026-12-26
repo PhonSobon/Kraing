@@ -120,7 +120,7 @@ select { height: 36px; padding-block: 0; line-height: normal; }
 .page-state b { color: var(--text); }
 .page-state .fail { display: block; }
 .to-check { background: var(--marker); color: var(--text); padding: 1px 5px; border-radius: 2px; }
-body.reviewer .owner-only, body:not(.reviewer) .reviewer-only { display: none; }
+body:not(.no-draft) .hand-only, body.no-draft .draft-only, body.reviewer .owner-only, body:not(.reviewer) .reviewer-only { display: none; }
 .also-here { display: block; font-weight: 600; color: var(--wrong); }
 .check-all { background: var(--marker); border-color: var(--marker); }
 .check-all:hover:enabled { border-color: var(--text); }

@@ -26,7 +26,7 @@
     <span class="job" id="job" role="status" hidden><span id="jobText"></span> <button class="btn" id="btnStop">Stop</button></span>
     <span class="reviewer-only" id="whoAmI"></span>
     <button class="btn owner-only" id="btnUpload" title="Add images, PDF or ZIP files">Upload</button>
-    <button class="btn owner-only" id="btnBatch" title="Let Claude read many pages, one at a time">Run draft pages</button>
+    <button class="btn draft-only" id="btnBatch" title="Let Claude read many pages, one at a time">Run draft pages</button>
     <button class="btn owner-only" id="btnExport">Export</button>
     <button class="btn owner-only" id="btnHub">Push to Hugging Face</button>
     <button class="btn" id="btnKeys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
@@ -67,14 +67,14 @@
       <button class="btn check-all" id="btnCheckAll" title="Clear every yellow Check mark on this page, after you have checked the lines" hidden>Check all done</button>
       <button class="ghost" id="btnUndo" title="Undo (Ctrl+Z)" disabled>Undo</button>
       <button class="ghost" id="btnSort" title="Number the lines from top to bottom">Sort lines</button>
-      <button class="btn owner-only" id="btnAuto" title="Let Claude read this page (Ctrl+K)">Run draft page</button>
+      <button class="btn draft-only" id="btnAuto" title="Let Claude read this page (Ctrl+K)">Run draft page</button>
     </div>
     <ol class="lines" id="lines"></ol>
     <div class="empty" id="empty" hidden>
       <p>No lines on this page yet.</p>
-      <p class="owner-only">Run Claude to draft them, or drag across a line on the photo to add it yourself.</p>
-      <p class="reviewer-only">Drag across a line on the photo to add it.</p>
-      <button class="btn primary owner-only" id="btnAutoEmpty">Run draft page</button>
+      <p class="draft-only">Run Claude to draft them, or drag across a line on the photo to add it yourself.</p>
+      <p class="hand-only">Drag across a line on the photo to add it.</p>
+      <button class="btn primary draft-only" id="btnAutoEmpty">Run draft page</button>
     </div>
     <div class="sheet-foot">
       <button class="ghost" id="btnSkip" title="Leave this page out of the dataset">Skip page</button>
@@ -244,7 +244,7 @@
     <dt>Enter</dt><dd>Go to the next line's text</dd>
     <dt>Ctrl+S</dt><dd>Save</dd>
     <dt>Ctrl+Enter</dt><dd>Mark as reviewed and open the next page</dd>
-    <dt class="owner-only">Ctrl+K</dt><dd class="owner-only">Run draft page with Claude</dd>
+    <dt class="draft-only">Ctrl+K</dt><dd class="draft-only">Run draft page with Claude</dd>
     <dt>Alt+Left, Alt+Right</dt><dd>Previous or next page</dd>
   </dl>
   <div class="dialog-actions"><button class="btn primary" data-close>Close</button></div>

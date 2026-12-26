@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import io
+import re
 import shutil
 import tempfile
 import threading
@@ -28,11 +29,13 @@ from .claude_engine import NotSignedIn, PlanLimit
 from .cropping import LineCutter
 from .export import export
 from .imaging import load_upright
+from .mcp import Mcp
 from .platform import PREFIX, Platform, PlatformDown
 from .store import STATUSES, Conflict, Store
 from .uploads import KEEP_FREE, MAX_UPLOAD, Uploader
 
 STATIC = Path(__file__).parent / "static"
+HOST_RE = re.compile(r"[A-Za-z0-9.-]+(:\d{1,5})?")
 LOCAL_NAMES = {"127.0.0.1", "localhost"}
 OWNER = "owner"
 HERE = 90           # seconds after which somebody who went silent is no longer on a page
@@ -61,8 +64,11 @@ def _platform_refusal(request: Request, platform: Platform) -> tuple[int, str] |
     if user is None:
         return 401, "Please sign in"
     request.state.user, request.state.owner = user["name"], user["manage"]
+    request.state.draft = user["draft"]
     if not user["manage"] and not reviewer_may(request.method, request.scope["path"]):
         return 403, "Your role cannot do this"
+    if not user["draft"] and request.scope["path"].startswith("/api/auto"):  # it uses the Claude plan of this computer
+        return 403, "Only the administrator can run drafts here. Connect your own AI instead"
     # A page of another website cannot set x-forwarded-host, nor leave out its own Origin
     host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
     origin = request.headers.get("origin")
@@ -181,6 +187,10 @@ def create_app(store: Store, engine_factory, hf_api_factory=hub.default_api,
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
+        if platform and request.scope["path"] == "/mcp":  # no cookie: an app shows its own token there
+            response = await call_next(request)
+            response.headers.update({**HEADERS, "Cache-Control": "no-store"})
+            return response
         if platform:
             bad = await run_in_threadpool(_platform_refusal, request, platform)
             if bad and bad[0] == 401 and request.scope["path"] == "/":
@@ -258,7 +268,7 @@ def create_app(store: Store, engine_factory, hf_api_factory=hub.default_api,
     @app.get("/api/me")
     def me(request: Request):
         user = request.state.user
-        return {"owner": request.state.owner, "name": _name(user)}
+        return {"owner": request.state.owner, "draft": getattr(request.state, "draft", request.state.owner), "name": _name(user)}
 
     @app.post("/api/here")
     def i_am_here(request: Request, body: dict = Body(...)):
@@ -494,6 +504,32 @@ def create_app(store: Store, engine_factory, hf_api_factory=hub.default_api,
             raise HTTPException(400, str(e))
         finally:
             output_lock.release()
+
+    if platform:
+        mcp = Mcp(store, clean_lines, open_elsewhere)
+
+        @app.api_route("/mcp", methods=["GET", "POST", "DELETE"])
+        async def own_ai(request: Request):
+            try:
+                who = await run_in_threadpool(platform.app, request.headers.get("authorization", ""))
+            except PlatformDown:
+                return JSONResponse({"error": "Kraing is not answering"}, 503)
+            if not who:                                     # tells the app where the person can sign in
+                host = (request.headers.get("x-forwarded-host") or request.headers.get("host", "")).split(",")[0].strip()
+                proto = "https" if request.headers.get("x-forwarded-proto", "").split(",")[0].strip() == "https" else "http"
+                if not HOST_RE.fullmatch(host):
+                    return JSONResponse({"error": "This address is not valid"}, 400)
+                return JSONResponse({"error": "Sign in to Kraing first"}, 401, {"WWW-Authenticate":
+                    f'Bearer resource_metadata="{proto}://{host}/.well-known/oauth-protected-resource/mcp", scope="handwriting"'})
+            if request.method != "POST":                    # no sessions and no stream
+                return Response(status_code=405, headers={"Allow": "POST"})
+            body = b""
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > MAX_BODY:
+                    return JSONResponse({"error": "The message is too large"}, 413)
+            answer = await run_in_threadpool(mcp.answer, body, who)
+            return Response(status_code=202) if answer is None else JSONResponse(answer)
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

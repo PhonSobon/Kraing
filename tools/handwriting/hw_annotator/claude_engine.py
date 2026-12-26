@@ -62,6 +62,15 @@ history, geography, biology, vocabulary lists, English lessons, and pages that o
 dates or prices. If you are not sure, it is false."""
 
 
+RULES = """Transcription rules:
+- Write what is actually written. Do not fix spelling, grammar or punctuation, and do not translate.
+- Keep Khmer digits (០-៩) as Khmer digits and Latin text/digits as written.
+- Use correct Unicode order: base consonant, then coeng (្) + subscript, then vowel, then signs.
+- Do not add spaces Khmer writing does not have; keep spaces the writer clearly left.
+- For an illegible character or word, write your best guess and set uncertain to true.
+- Skip printed text, ruled lines, stamps and drawings; annotate handwriting only."""
+
+
 def build_prompt(width: int, height: int, image_ref: str = "the image") -> str:
     return f"""You are annotating {image_ref} for a Khmer handwriting OCR dataset.
 The image is exactly {width} x {height} pixels; the origin (0, 0) is the top-left corner.
@@ -77,13 +86,7 @@ Find every line of handwritten text and return, for each line, in reading order 
 - text: the exact transcription in Unicode Khmer.
 - uncertain: true if any part of the line is hard to read.
 
-Transcription rules:
-- Write what is actually written. Do not fix spelling, grammar or punctuation, and do not translate.
-- Keep Khmer digits (០-៩) as Khmer digits and Latin text/digits as written.
-- Use correct Unicode order: base consonant, then coeng (្) + subscript, then vowel, then signs.
-- Do not add spaces Khmer writing does not have; keep spaces the writer clearly left.
-- For an illegible character or word, write your best guess and set uncertain to true.
-- Skip printed text, ruled lines, stamps and drawings; annotate handwriting only.
+{RULES}
 If there is no handwriting, return an empty list."""
 
 

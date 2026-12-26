@@ -40,3 +40,15 @@
 .sidebar .nav-sub a.nav-item { margin:1px 12px 1px 6px; padding:8px 10px; font-size:14px; }
 .nav-sub .nav-item.on::before { left:-7px; }
 @media (prefers-reduced-motion:reduce) { .nav-tool .caret .i { transition:none; } }
+
+/* Connect your AI */
+.connect > p { max-width:65ch; margin:0 0 20px; color:var(--text-2); }
+.connect-kinds { display:flex; flex-wrap:wrap; gap:8px; }
+.connect-steps { display:grid; gap:20px; margin:24px 0 0; padding-left:22px; }
+.connect-copy { display:flex; align-items:center; gap:12px; margin-top:8px; padding:8px 8px 8px 16px; border:1px solid var(--border); border-radius:8px; background:var(--card); }
+.connect-copy code { flex:1; min-width:0; overflow-wrap:anywhere; background:none; }
+.connect-copy button { flex:none; }
+.connect-list { list-style:none; margin:0; padding:0; border:1px solid var(--border); border-radius:12px; background:var(--card); }
+.connect-list li { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 20px; }
+.connect-list li + li { border-top:1px solid var(--border); }
+.connect-list small { display:block; color:var(--muted); }

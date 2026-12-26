@@ -61,7 +61,8 @@ ACTIONS = {
 }
 LABELS = {
     "login": "Signed in", "login.failed": "Wrong password", "logout": "Signed out",
-    "password.change": "Changed own password", **{a: label for a, label in ACTIONS.values()},
+    "password.change": "Changed own password",
+    "ai.connect": "Connected an AI app", "ai.disconnect": "Disconnected an AI app", **{a: label for a, label in ACTIONS.values()},
 }
 # request body fields worth showing in the detail (never a password)
 _DETAIL_KEYS = ("step", "decision", "status", "role", "active", "username", "name", "repo_id", "audio_id", "index")

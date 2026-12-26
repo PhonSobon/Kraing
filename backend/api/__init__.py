@@ -81,11 +81,11 @@ def _register_blueprints(app):
     from . import pages
     from .annotation.routes import audios, dashboard, duplicates, export, media, tasks
     from .asr import routes as asr
-    from .auth import activity, guard, routes as auth
+    from .auth import activity, connect, guard, routes as auth
     from .cleaning import routes as cleaning
 
     app.before_request(guard.check_api_login)
     app.after_request(activity.record)
-    for bp in (pages.bp, auth.bp, audios.bp, media.bp, tasks.bp, dashboard.bp, duplicates.bp, asr.bp, export.bp,
+    for bp in (pages.bp, auth.bp, connect.bp, audios.bp, media.bp, tasks.bp, dashboard.bp, duplicates.bp, asr.bp, export.bp,
                cleaning.bp):
         app.register_blueprint(bp)

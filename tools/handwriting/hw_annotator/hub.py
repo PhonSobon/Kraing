@@ -299,7 +299,7 @@ print(row["text"])
 
 ## How it was made
 
-1. Claude found the lines on each page photo and drafted the text.
+1. An AI model found the lines on each page photo and drafted the text.
 2. A person checked every page and corrected the boxes and the text. Only checked pages are included.
 3. Each line was cut out by pen stroke. Ink of neighbouring lines was painted over with the colour of the paper.
 

@@ -190,6 +190,7 @@ The train/val/test split (80/10/10) is assigned by page, so lines from one page 
 ```
 hw_annotator/
   claude_engine.py   Claude Code + Claude API engines, prompt, JSON schema
+  mcp.py             /mcp: people's own Claude Code or ChatGPT draft pages (inside Kraing)
   imaging.py         EXIF fix, resize to Claude's vision size, box rescaling
   store.py           annotation files
   autoannotate.py    batch runner
