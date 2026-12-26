@@ -50,7 +50,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="layout">
         {side === "open" && <div className="side-backdrop" aria-hidden="true" onClick={() => setSide("")} />}
         <nav className="sidebar" aria-label="Main menu">
-          <Link className="brand" href="/tools">
+          <Link className="brand" href="/" aria-label="Kraing home">
             <Logo />
             <BrandName />
           </Link>

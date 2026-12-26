@@ -1,0 +1,21 @@
+/* The home page (app/page.tsx). The two tools are the folds of one open book: yellow on dark, as in the old manuscripts. */
+.start { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:var(--bg); }
+.start header { display:flex; align-items:center; justify-content:space-between; padding:16px clamp(16px, 4vw, 48px); }
+.start-brand { display:flex; align-items:center; gap:10px; color:var(--text); text-decoration:none; }
+.start-brand svg { width:32px; height:32px; color:var(--primary); }
+.start-brand .moul { font-size:22px; }
+.start main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 16px 56px; text-align:center; }
+.start h1 { max-width:22em; margin:0; font-size:clamp(26px, 4vw, 42px); font-weight:600; line-height:1.6; text-wrap:balance; }
+.start p { margin:12px 0 28px; font-size:17px; color:var(--text-2); }
+.start-go { padding:13px 32px; border-radius:var(--r); background:var(--primary); color:#fff; font-size:16px; font-weight:600; text-decoration:none; }
+.start-go:hover { background:var(--primary-d); }
+.folds { --rise:26px; display:grid; grid-template-columns:1fr 1fr; width:min(820px, 100%); margin-top:56px; }
+.folds a { display:flex; flex-direction:column; align-items:center; gap:4px; padding:60px 16px 56px; background:var(--mat); color:var(--orpiment); text-decoration:none; }
+.folds a:nth-child(odd) { clip-path:polygon(0 0, 100% var(--rise), 100% 100%, 0 calc(100% - var(--rise))); }
+.folds a:nth-child(even) { clip-path:polygon(0 var(--rise), 100% 0, 100% calc(100% - var(--rise)), 0 100%); background:var(--mat-line); }
+.folds .i { width:36px; height:36px; }
+.folds b { font-size:clamp(22px, 3.4vw, 32px); }
+.folds span { font-size:16px; color:#fff; }
+.folds a:hover span, .folds a:focus-visible span { text-decoration:underline; text-underline-offset:4px; }
+.folds a:focus-visible { outline:3px solid var(--orpiment); outline-offset:-10px; }
+@media (max-width:520px) { .folds { --rise:14px; margin-top:40px; } .folds a { padding:40px 8px 36px; } }

@@ -312,6 +312,14 @@ def test_accounts_and_activity(people, chrome, site):
     b = p.page
     p.go("/handwriting")
     b.wait_for_url("**/login**")
+    p.go("/")                                             # the home page is open to everybody
+    expect(b.locator(".start-go")).to_have_text("Sign in")
+    if os.environ.get("SHOT"):
+        b.wait_for_timeout(500); b.screenshot(path=os.environ["SHOT"])
+        b.set_viewport_size({"width": 390, "height": 780}); b.evaluate("document.documentElement.dataset.theme = 'dark'"); b.wait_for_timeout(300)
+        b.screenshot(path=os.environ["SHOT"].replace(".png", "-phone.png")); b.set_viewport_size({"width": 1366, "height": 768})
+    b.get_by_role("link", name="Speech").click()
+    b.wait_for_url("**/login?next=**")
     b.fill("#lgUser", bopha); b.fill("#lgPass", "wrong"); b.click("#lgOk")
     expect(b.locator("[role=alert]").first).to_contain_text(re.compile("wrong|incorrect|not right", re.I))
     b.fill("#lgPass", FIRST); b.click("#lgOk")
@@ -323,11 +331,13 @@ def test_accounts_and_activity(people, chrome, site):
     hello = b.locator("dialog.connect-welcome")           # the first thing a new person sees
     expect(hello).to_contain_text("claude mcp add --transport http --scope user kraing " + p.url + "/mcp")
     expect(hello).to_contain_text("Not connected yet")
-    if os.environ.get("SHOT"):
-        b.wait_for_timeout(500); b.screenshot(path=os.environ["SHOT"])
     connect(p)
     expect(hello).to_contain_text("Claude Code is connected", timeout=10_000)
     hello.get_by_role("button", name="Close").click()
+    p.go("/")
+    expect(b.locator(".start-go")).to_have_text("Open the tools")
+    b.get_by_role("link", name="Speech").click()
+    b.wait_for_url("**/tools/speech")
     p.go("/speech")
     expect(b.locator("main")).to_contain_text("Recordings")
     expect(hello).to_have_count(0)
@@ -639,7 +649,7 @@ def test_speech(people):
 def test_phone(people):
     a = people(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     upload(a, ("1.jpg", photo()))
-    for path in ["/tools", "/tools/handwriting", "/handwriting", "/tools/speech", "/speech", "/connect"]:
+    for path in ["/", "/tools", "/tools/handwriting", "/handwriting", "/tools/speech", "/speech", "/connect"]:
         a.go(path); a.page.wait_for_timeout(500)
         assert a.page.evaluate("document.documentElement.scrollWidth") <= 391, path
 

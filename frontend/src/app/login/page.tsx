@@ -8,10 +8,10 @@ import { Icon } from "@/components/Icon";
 import { api, getJson, passwordKey } from "@/lib/api";
 import type { Me } from "@/lib/types";
 
-// after the sign-in: back to the page where an AI app asks to connect, and to no other address
+// after the sign-in: to the page where an AI app asks to connect or to the chosen tool, and to no other address
 const next = (u: Me) => {
   const to = new URLSearchParams(location.search).get("next") || "";
-  return u.must_change ? "/change-password" : to.startsWith("/allow?") ? to : "/tools";
+  return u.must_change ? "/change-password" : to.startsWith("/allow?") || /^\/tools\/\w+$/.test(to) ? to : "/tools";
 };
 
 export default function LoginPage() {
