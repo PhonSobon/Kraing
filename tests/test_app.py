@@ -877,6 +877,7 @@ def test_same_work_in_every_browser(people, chrome, site):
     two.go("/handwriting#uploads/page_42.jpg")
     expect(b.locator("#pageName")).to_have_text("Page 2")
     draw_lines(b, ["ពិនិត្យហើយ"])
+    expect(b.locator(".crop.rough")).to_have_count(0, timeout=90_000)      # the program that cuts the lines is loaded
     two.context.set_offline(True)
     b.click("#btnReview")
     expect(b.locator("#syncChip")).to_have_text("Not saved online", timeout=15_000)
