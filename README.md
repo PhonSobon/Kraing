@@ -17,7 +17,8 @@ A website for making Khmer language data: **https://kraing.sobon-phon.me**
 
 - the accounts (a hash of the password key, never the password),
 - which Claude Code is connected,
-- the activity log: who did what, when, how many and from which IP address. No file names and no text.
+- the activity log: who did what, when, how many and from which IP address. No file names and no text,
+- the list of packages, and the files of a package while it waits for the other person: 14 days at most.
 
 This has two results you must know:
 
@@ -51,10 +52,16 @@ Claude cannot listen to sound, so in Speech people write the text. More help: [d
 
 ### Work as annotator and reviewer
 
-1. The annotator finishes, clicks **Export**, chooses **A work file** and sends the ZIP to the reviewer.
-2. The reviewer opens it under **Upload**, corrects it, and exports the dataset or sends a work file back.
+An administrator or a project manager gives work to other people with **packages**, in Handwriting and in Speech:
 
-If both have the same page, the version that was changed last stays.
+1. Open **Packages**, click **New package**, choose the person and the pages or recordings, and click **Send package**.
+2. The other person signs in, opens **Packages** and clicks **Receive**. They do the work and click **Send back**. You see how far they are.
+3. Click **Receive the work**. The finished work is in your browser, ready to export or push.
+
+The files wait on the website only until the other person has received them, and are deleted then. Without packages, a work file does the same:
+**Export**, **A work file**, send the ZIP, and the other person opens it under **Upload**.
+
+If both have the same page of a work file, the version that was changed last stays. For a package, Kraing asks you.
 
 ### What you get
 

@@ -156,6 +156,7 @@ a.btn { text-decoration: none; }
 .fix:hover { color: var(--pen); background: var(--ledge); }
 .fix.on { background: var(--pen); color: #fff; }
 .crop.rough { opacity: .55; }
+.crop-note { margin: 0; padding: 8px 16px; font-size: var(--small); color: var(--quiet); border-bottom: 1px solid var(--rule); }
 .del { width: 30px; height: 30px; border: 0; border-radius: 5px; background: none; color: var(--quiet); font-size: 18px; line-height: 1; }
 .del:hover { color: var(--wrong); background: var(--ledge); }
 .empty { flex: 1; padding: 36px var(--gutter); color: var(--quiet); }

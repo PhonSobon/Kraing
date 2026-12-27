@@ -1,7 +1,7 @@
 # Put Kraing on Cloudflare
 
-Kraing runs on Cloudflare's free plan: one Worker, one small D1 database (accounts, connections, activity) and one Durable Object that
-passes requests from Claude Code to the person's browser.
+Kraing runs on Cloudflare's free plan: one Worker, one small D1 database (accounts, connections, packages, activity) and two kinds of Durable
+Objects: one passes requests from Claude Code to the person's browser, the other keeps the files of a package until they are received.
 
 You need Node.js 24, a Cloudflare account and a domain on it.
 

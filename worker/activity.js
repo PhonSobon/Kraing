@@ -1,4 +1,4 @@
-/** The activity log: who did what, when and how much. Never what a file is called or what is in it. */
+/** The activity log: who did what, when and how much. Never what a file is called or what is in it. Of a package, the name it was given. */
 import { address, now } from './auth.js'
 
 /** action: [what the Activity page says, what `amount` counts]. */
@@ -11,6 +11,8 @@ export const ACTIONS = {
   'hand.export': ['Exported lines', 'line'], 'hand.push': ['Pushed lines to Hugging Face', 'line'],
   'speech.upload': ['Added recordings', 'recording'], 'speech.text': ['Wrote the text of clips', 'clip'], 'speech.export': ['Exported clips', 'clip'],
   'speech.push': ['Pushed clips to Hugging Face', 'clip'],
+  'package.send': ['Sent a package', 'page'], 'package.get': ['Received a package', 'page'], 'package.return': ['Sent a package back', 'page'],
+  'package.finish': ['Received the finished package', 'page'], 'package.delete': ['Removed a package'],
   'work.save': ['Saved a work file', 'item'], 'work.open': ['Opened a work file', 'item'],
 }
 /** What a browser may report: the work happens there. */

@@ -69,6 +69,7 @@
       <button class="ghost" id="btnSort" title="Number the lines from top to bottom">Sort lines</button>
       <button class="btn" id="btnAuto" title="Let your own Claude Code read this page (Ctrl+K)">Run Claude</button>
     </div>
+    <p class="crop-note" id="cropNote" role="status" hidden>Cleaning the line images. The first time can take up to a minute.</p>
     <ol class="lines" id="lines"></ol>
     <div class="empty" id="empty" hidden>
       <p>No lines on this page yet.</p>
@@ -97,7 +98,7 @@
     <label class="up-drop" id="uploadDrop">
       <input class="sr-only" id="uploadFiles" type="file" multiple autofocus accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.pdf,.zip">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 32V10m-9 9 9-9 9 9M8 30v8h32v-8"/></svg>
-      <span class="up-words"><b>Drop files here</b> <span>Photos, PDF, ZIP or a work file. They stay in this browser.</span></span>
+      <span class="up-words"><b>Drop files here</b> <span>Photos, PDF, ZIP or a work file. They stay in this browser, unless you send them in a package.</span></span>
       <span class="btn primary">Choose files</span>
     </label>
     <ul class="up-list" id="uploadList" hidden></ul>

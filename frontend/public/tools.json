@@ -4,6 +4,7 @@
       {"href": "/handwriting?open=upload", "label": "Upload pages", "text": "Add photos, PDF or ZIP files, or open a work file.", "icon": "upload", "external": true},
       {"href": "/handwriting?open=draft", "label": "Run Claude", "text": "Your own Claude Code reads the new pages.", "icon": "recognize", "external": true},
       {"href": "/handwriting?show=auto", "label": "Review pages", "text": "Correct the lines and text of the drafts.", "icon": "check-circle", "external": true},
+      {"href": "/packages?tool=handwriting", "label": "Packages", "text": "Give pages to another person, or work on pages given to you.", "icon": "users"},
       {"href": "/handwriting?show=reviewed", "label": "Reviewed pages", "text": "Look again at the pages that are done.", "icon": "list-checks", "external": true},
       {"href": "/handwriting?open=moved", "label": "Moved-out pages", "text": "See math and other pages that were taken out, and bring them back.", "icon": "inbox", "external": true},
       {"href": "/handwriting?open=export", "label": "Export", "text": "Download line images and text, or a work file.", "icon": "download", "external": true},
@@ -12,6 +13,7 @@
   { "id": "speech", "km": "សំឡេង", "name": "Speech", "icon": "mic",
     "features": [
       {"href": "/speech", "label": "Recordings", "text": "Add recordings, cut them into clips and write the text.", "icon": "scissors"},
+      {"href": "/packages?tool=speech", "label": "Packages", "text": "Give recordings to another person, or work on recordings given to you.", "icon": "users"},
       {"href": "/speech?open=export", "label": "Export", "text": "Download the clips and their text, or a work file.", "icon": "download"},
       {"href": "/speech?open=push", "label": "Push to Hugging Face", "text": "Send the clips and their text to your dataset.", "icon": "database"}
     ] },

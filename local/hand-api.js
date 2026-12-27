@@ -2,6 +2,7 @@
 import { info, Problem, report, saveFile } from './db.js'
 import { look } from './cutter.js'
 import * as dataset from './dataset.js'
+import { soon } from './packages.js'
 import * as pages from './pages.js'
 import { jpeg, upright } from './photo.js'
 import { addFile } from './uploads.js'
@@ -37,6 +38,7 @@ const ROUTES = {
   'GET api/annotation': (id) => pages.load(id),
   'PUT api/annotation': async (id, _, body) => {
     const before = await pages.load(id), page = await pages.save(id, body, me.username)
+    soon()
     if (page.status === 'reviewed' && before.status !== 'reviewed') report('hand.review')
     else if (JSON.stringify(before.lines) !== JSON.stringify(page.lines)) report('hand.save')
     return page

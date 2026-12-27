@@ -793,10 +793,10 @@ const cropKey = () => current + JSON.stringify(ann.lines.map((l) => [l.bbox, !!l
 // Ask for the cleaned line images shortly after the last change to the boxes.
 function requestCrops() {
   clearTimeout(requestCrops._t);
-  if (!ann?.lines.length || clean.key === cropKey()) return;
+  if (!ann?.lines.length || clean.key === cropKey()) return void ($("cropNote").hidden = true);
   requestCrops._t = setTimeout(async () => {
     if (drag) return requestCrops();
-    const key = cropKey();
+    const key = cropKey(), slow = setTimeout(() => { $("cropNote").hidden = false; }, 1500);
     try {
       const r = await api("POST", "api/crops/" + enc(current), { lines: ann.lines.map((l) => ({ ...l, text: "" })) });
       const images = await Promise.all(r.crops.map(async (src) => { const im = new Image(); im.src = src; await im.decode(); URL.revokeObjectURL(src); return im; }));
@@ -807,6 +807,9 @@ function requestCrops() {
     } catch (e) {
       if (ink) $("inkNote").textContent = e.message;  // the dialog covers the toast
       else complain(e);
+    } finally {
+      clearTimeout(slow);
+      if (ann && key === cropKey()) $("cropNote").hidden = true;       // otherwise the newer request hides it
     }
   }, 300);
 }

@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["accounts or phone or server_keeps", "hand", "hub or claude or speech"]
+        part: ["accounts or phone or server_keeps", "hand", "hub or claude or speech", "packages"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -14,9 +14,9 @@ import { ZipWriter } from './zip.js'
 const KEEP = ['status', 'engine', 'model', 'error', 'note', 'reviewed_by', 'updated_at', 'lines', 'rev']
 export const workName = (kind) => `kraing-${kind}-${today()}.zip`
 
-/** @param {(n: number, all: number) => void} progress */
-export async function savePages(progress = () => {}) {
-  const all = (await inside(['pages'], 'readonly', (s, get) => get(s.pages.getAll()))).sort((a, b) => natural(a.id, b.id)), zip = new ZipWriter(), list = []
+/** @param {(n: number, all: number) => void} progress @param {Set<string> | null} only the pages of a package */
+export async function savePages(progress = () => {}, only = null) {
+  const all = (await inside(['pages'], 'readonly', (s, get) => get(s.pages.getAll()))).filter((p) => !only || only.has(p.id)).sort((a, b) => natural(a.id, b.id)), zip = new ZipWriter(), list = []
   if (!all.length) throw new Problem('There are no pages yet.')
   for (const [k, p] of all.entries()) {
     const file = `images/${p.moved ? p.moved + '/' : ''}${p.id}`
@@ -25,12 +25,12 @@ export async function savePages(progress = () => {}) {
     progress(k + 1, all.length)
   }
   await zip.add('kraing.json', JSON.stringify({ kraing: 1, kind: 'handwriting', pages: list }))
-  report('work.save', list.length)
+  if (!only) report('work.save', list.length)
   return zip.finish()
 }
-/** @param {(n: number, all: number) => void} progress */
-export async function saveSpeech(progress = () => {}) {
-  const all = await speech.list(), zip = new ZipWriter(), list = []
+/** @param {(n: number, all: number) => void} progress @param {Set<string> | null} only the recordings of a package */
+export async function saveSpeech(progress = () => {}, only = null) {
+  const all = (await speech.list()).filter((r) => !only || only.has(r.id)), zip = new ZipWriter(), list = []
   if (!all.length) throw new Problem('There are no recordings yet.')
   for (const [k, { id }] of all.entries()) {
     const r = await speech.load(id), file = `audio/${id}${/\.\w+$/.exec(r.name)?.[0] || ''}`
@@ -39,7 +39,7 @@ export async function saveSpeech(progress = () => {}) {
     progress(k + 1, all.length)
   }
   await zip.add('kraing.json', JSON.stringify({ kraing: 1, kind: 'speech', recordings: list }))
-  report('work.save', list.length)
+  if (!only) report('work.save', list.length)
   return zip.finish()
 }
 
@@ -64,9 +64,11 @@ function checked(p, width, height) {
 }
 const cleanPath = (v) => String(v).split(/[/\\]+/).map((s) => s.replace(/[<>:"|?*\x00-\x1f\x7f]/g, '_')).filter((s) => s && !/^\.+$/.test(s)).join('/').slice(-300)
 
-/** -> { added, updated, same, problems }. A page both have: the one changed last stays. */
-export async function openPages(data, entries, progress = () => {}) {
-  const files = new Map(entries.map((e) => [e.name, e])), adder = await pages.Adder.start(), out = { added: [], updated: 0, same: 0, problems: [] }
+/** -> { added, updated, same, problems, ids }. A page both have: the one changed last stays.
+ * A package that comes back brings `newer(page here)`: true takes the one of the package, false keeps the one here.
+ * @param {(n: number) => void} progress @param {((mine: any) => boolean | undefined) | null} newer */
+export async function openPages(data, entries, progress = () => {}, newer = null) {
+  const files = new Map(entries.map((e) => [e.name, e])), adder = await pages.Adder.start(), out = { added: [], updated: 0, same: 0, problems: [], ids: [] }
   for (const p of data.pages) {
     const name = cleanPath(p?.image || p?.file || 'page')
     try {
@@ -77,10 +79,11 @@ export async function openPages(data, entries, progress = () => {}) {
       let [width, height] = [p.width, p.height]
       if (!(Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0)) { const img = await upright(photo); width = img.width; height = img.height; img.close() }
       const work = checked(p, width, height), page = await adder.add(name, photo, { width, height }, work)
-      if (page) out.added.push(page.id)
+      if (page) { out.added.push(page.id); out.ids.push(page.id) }
       else {
         const mine = adder.hashes.get(await sha256(await photo.arrayBuffer()))
-        if (moment(work.updated_at) > moment(mine.updated_at)) {
+        out.ids.push(mine.id)
+        if (newer?.(mine) ?? moment(work.updated_at) > moment(mine.updated_at)) {
           await inside(['pages'], 'readwrite', async (s, get) => { const now = await get(s.pages.get(mine.id)); if (now) s.pages.put({ ...now, ...work, rev: now.rev + 1 }) })
           out.updated++
         } else out.same++
@@ -89,11 +92,12 @@ export async function openPages(data, entries, progress = () => {}) {
     progress(out.added.length + out.updated + out.same)
   }
   changed('pages')
-  report('work.open', out.added.length + out.updated + out.same)
+  if (!data.quiet) report('work.open', out.added.length + out.updated + out.same)
   return out
 }
-export async function openSpeech(data, entries, progress = () => {}) {
-  const files = new Map(entries.map((e) => [e.name, e])), out = { added: [], updated: 0, same: 0, problems: [] }
+/** @param {(n: number) => void} progress @param {((mine: any) => boolean | undefined) | null} newer */
+export async function openSpeech(data, entries, progress = () => {}, newer = null) {
+  const files = new Map(entries.map((e) => [e.name, e])), out = { added: [], updated: 0, same: 0, problems: [], ids: [] }
   for (const r of data.recordings) {
     const name = cleanPath(r?.name || 'recording')
     try {
@@ -102,18 +106,19 @@ export async function openSpeech(data, entries, progress = () => {}) {
       const number = (v) => (typeof v === 'number' && v >= 0 && v < 1e6 ? v : NaN)
       const segments = (Array.isArray(r.segments) ? r.segments : []).slice(0, 50000).map((s, k) => ({ id: k + 1, start: number(s.start), end: number(s.end), text: text(s.text, 5000) ?? '', deleted: s.deleted === true })).filter((s) => s.end > s.start)
       const blob = await entry.blob(), made = await speech.add(name, blob, segments.length ? segments : null)
-      if (made) { out.added.push(made.id); continue }
+      if (made) { out.added.push(made.id); out.ids.push(made.id); continue }
       const id = (await sha256(await blob.arrayBuffer())).slice(0, 16)
-      const newer = await inside(['recordings'], 'readwrite', async (s, get) => {
+      out.ids.push(id)
+      const taken = await inside(['recordings'], 'readwrite', async (s, get) => {
         const mine = await get(s.recordings.get(id))
-        if (!mine || !segments.length || moment(r.updated_at) <= moment(mine.updated_at)) return false
-        s.recordings.put({ ...mine, segments, rev: mine.rev + 1, updated_at: new Date(moment(r.updated_at)).toISOString() })
+        if (!mine || !segments.length || !(newer?.(mine) ?? moment(r.updated_at) > moment(mine.updated_at))) return false
+        s.recordings.put({ ...mine, segments, rev: mine.rev + 1, updated_at: new Date(moment(r.updated_at) || Date.now()).toISOString() })
         return true
       })
-      if (newer) { out.updated++; changed('speech') } else out.same++
+      if (taken) { out.updated++; changed('speech') } else out.same++
     } catch (e) { out.problems.push(`${name}: ${e instanceof Problem ? e.message : 'cannot be opened'}`) }
     progress(out.added.length + out.updated + out.same)
   }
-  report('work.open', out.added.length + out.updated + out.same)
+  if (!data.quiet) report('work.open', out.added.length + out.updated + out.same)
   return out
 }

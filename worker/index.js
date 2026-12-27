@@ -1,22 +1,25 @@
 /** Kraing on Cloudflare: sign-in, accounts, the activity log, and the door for a person's own Claude Code.
  *
- * Photos, recordings and texts never reach this program, with one exception: when a person's own Claude Code opens a
- * page, the answer of the person's browser passes through (relay.js) and is not kept. */
+ * Photos, recordings and texts stay in the browser, with two exceptions: when a person's own Claude Code opens a page, the
+ * answer of the person's browser passes through (relay.js) and is not kept; and a package for another person waits here
+ * (packages.js, parcel.js) until that person has received it. */
 import { INSTRUCTIONS, TOOLS, VERSIONS } from '../local/tool-list.js'
 import { entries, log, overview, REPORTED } from './activity.js'
 import * as auth from './auth.js'
 import * as connect from './connect.js'
+import * as packages from './packages.js'
 import { CLOSED } from './relay.js'
 
+export { Parcel } from './parcel.js'
 export { Relay } from './relay.js'
 
 const { Refused } = auth
 const MAX_BODY = 2_000_000
 const ROLES = {
   admin: ['Administrator', 'Adds the accounts and sees the activity of everybody.'],
-  manager: ['Project Manager', 'Prepares the pages and recordings, exports and pushes the datasets.'],
-  annotator: ['Annotator', 'Writes the text, then saves a work file for the reviewer.'],
-  inspector: ['Reviewer', 'Opens a work file, corrects it and marks it as reviewed.'],
+  manager: ['Project Manager', 'Prepares the pages and recordings, gives packages to the others, exports and pushes the datasets.'],
+  annotator: ['Annotator', 'Gets packages, writes the text and sends them back.'],
+  inspector: ['Reviewer', 'Gets packages, corrects the text and marks the pages as reviewed.'],
 }
 const HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
@@ -30,7 +33,7 @@ const CSP = (scripts) => [`default-src 'self'`, `script-src 'self' 'wasm-unsafe-
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } })
 const profile = (u) => ({
   username: u.username, home: u.home ?? u.username, name: u.name, role: u.role, role_label: ROLES[u.role][0], active: !!u.active, must_change: !!u.must_change,
-  permissions: u.role === 'admin' ? ['users.manage'] : [], created: u.created, last_login: u.last_login, last_seen: u.last_seen,
+  permissions: [...(u.role === 'admin' ? ['users.manage'] : []), ...(packages.maySend(u) ? ['packages.send'] : [])], created: u.created, last_login: u.last_login, last_seen: u.last_seen,
 })
 const nameOf = (v) => (typeof v === 'string' ? v : '').trim().toLowerCase().slice(0, 32)
 const relay = (env, user) => env.RELAY.get(env.RELAY.idFromName(String(user.id)))
@@ -148,6 +151,7 @@ const ROUTES = [
   ['DELETE', '/api/users/:id', 'admin', async ({ db, request, user, id, env }) => {
     const u = await account(db, id)
     if (u.id === user.id) throw new Refused(400, 'You cannot delete yourself')
+    await packages.forgetUser(db, env, u.id)
     await db.prepare('DELETE FROM users WHERE id = ?').bind(u.id).run()
     await closePages(env, u)
     await log(db, request, user, 'user.delete', { detail: u.username })
@@ -164,6 +168,14 @@ const ROUTES = [
     return { ok: true }
   }],
 
+  ['GET', '/api/packages', 'user', ({ db, user }) => packages.list(db, user)],
+  ['POST', '/api/packages', 'user', async ({ db, request, user }) => json(await packages.create(db, user, await object(request)), 201)],
+  ['PATCH', '/api/packages/:id', 'user', async ({ db, env, request, user, id }) => packages.change(db, env, request, user, id, await object(request))],
+  ['DELETE', '/api/packages/:id', 'user', ({ db, env, request, user, id }) => packages.remove(db, env, request, user, id)],
+  ['POST', '/api/packages/:id/file', 'user', async ({ db, env, request, user, id }) => packages.begin(db, env, user, id, await object(request))],
+  ['PUT', '/api/packages/:id/file/:n', 'user', ({ db, env, request, user, id, n }) => packages.put(db, env, user, request, id, n)],
+  ['GET', '/api/packages/:id/file/:n', 'user', ({ db, env, user, id, n }) => packages.get(db, env, user, id, n)],
+
   ['GET', '/api/connect', 'user', async ({ db, user }) => ({ connections: await connect.mine(db, user) })],
   ['GET', '/api/connect/request', 'user', async ({ db, url }) => {
     const [app, at] = await connect.wanted(db, url.origin, Object.fromEntries(url.searchParams))
@@ -175,7 +187,7 @@ const ROUTES = [
     if (request.headers.get('upgrade') !== 'websocket') throw new Refused(426, 'This address is for the pages of Kraing')
     return relay(env, user).fetch(request)
   }],
-].map(([method, path, who, run]) => ({ method, who, run, test: new RegExp(`^${path.replace(':id', '([^/]+)')}$`) }))
+].map(([method, path, who, run]) => ({ method, who, run, test: new RegExp(`^${path.replace(/:\w+/g, '([^/]+)')}$`) }))
 
 async function api(request, env, url) {
   const db = env.DB, outside = request.headers.get('origin')
@@ -189,7 +201,7 @@ async function api(request, env, url) {
     if (r.who !== 'all' && !user) throw new Refused(401, 'Please sign in')
     if (['user', 'admin'].includes(r.who) && user.must_change) throw new Refused(403, 'Choose your own password first')
     if (r.who === 'admin' && user.role !== 'admin') throw new Refused(403, 'Only an administrator can do this')
-    const answer = await r.run({ db, env, request, url, user, id: m[1] })
+    const answer = await r.run({ db, env, request, url, user, id: m[1], n: m[2] })
     return answer instanceof Response ? answer : json(answer)
   }
   throw new Refused(404, 'Not found')

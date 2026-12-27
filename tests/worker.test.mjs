@@ -61,7 +61,7 @@ test('accounts', async () => {
   assert.equal((await admin('PATCH', '/api/users/admin', { active: false })).status, 400)
   assert.equal((await admin('DELETE', '/api/users/admin')).status, 400)
   assert.equal((await admin('DELETE', '/api/users/lina')).status, 200)
-  assert.equal((await admin('GET', '/api/users')).json.users.length, 3)
+  assert.equal((await admin('GET', '/api/users')).json.users.length, 4)
 })
 
 test('a new user name', async () => {
@@ -162,4 +162,60 @@ test('what an app may ask', async () => {
   assert.equal((await a.out('GET', '/mcp', undefined, bearer)).status, 405)
   assert.equal((await a.out('POST', '/mcp', {}, { ...bearer, origin: 'https://evil.test' })).status, 403)
   assert.ok(!JSON.stringify(k.sql('SELECT * FROM activity')).includes('a.jpg'))
+})
+
+test('packages go to one person, come back, and leave nothing online', async () => {
+  const k = await kraing(), maly = await k.browser('maly'), dara = await k.browser('dara'), sok = await k.browser('sok'), admin = await k.browser('admin'), P = '/api/packages'
+  const make = (b, more) => b('POST', P, { name: 'First 20', kind: 'handwriting', to: 'dara', amount: 20, done: 0, ...more })
+  assert.equal((await make(dara, { to: 'sok' })).status, 403)
+  for (const bad of [{ to: 'maly' }, { to: 'nobody' }, { amount: 0 }, { amount: 1.5 }, { name: ' ' }, { kind: 'x' }]) assert.equal((await make(maly, bad)).status, 400)
+  const file = new Uint8Array(1_500_010).map((_, i) => i % 251), parts = [file.slice(0, 1_500_000), file.slice(1_500_000)]
+  const { id } = (await make(maly)).json, at = `${P}/${id}`, seen = async (b) => (await b('GET', P)).json.packages.find((p) => p.id === id)
+  const send = async (b) => { assert.equal((await b('POST', `${at}/file`, { size: file.length })).status, 200); for (const n of [1, 0]) assert.equal((await b('PUT', `${at}/file/${n}`, parts[n])).status, 200) }
+  assert.equal(await seen(dara), undefined)                          // not before all of it is there
+  assert.equal((await maly('POST', `${at}/file`, { size: 600e6 })).status, 413)
+  assert.equal((await maly('POST', `${at}/file`, { size: file.length })).status, 200)
+  assert.equal((await maly('PUT', `${at}/file/0`, parts[1])).status, 400)
+  assert.equal((await maly('PUT', `${at}/file/2`, parts[1])).status, 400)
+  assert.equal((await maly('PUT', `${at}/file/0`, parts[0])).status, 200)
+  assert.equal((await maly('PATCH', at, { step: 'sent' })).status, 400)      // a part is missing
+  await send(maly)
+  assert.equal((await maly('PATCH', at, { step: 'sent' })).status, 200)
+  assert.deepEqual([(await seen(dara)).state, (await seen(dara)).mine, (await seen(dara)).from.username], ['waiting', true, 'maly'])
+  assert.ok(k.env.PARCEL.all.get(id).alarm > Date.now())
+  // nobody else
+  for (const [m, p, b] of [['GET', `${at}/file/0`], ['PUT', `${at}/file/0`, parts[0]], ['PATCH', at, { step: 'received' }], ['DELETE', at], ['POST', `${at}/file`, { size: 5 }]]) assert.equal((await sok(m, p, b)).status, 404, m + p)
+  assert.equal(await seen(sok), undefined)
+  assert.equal((await (await k.browser())('GET', `${at}/file/0`)).status, 401)
+  assert.equal((await maly('GET', `${at}/file/0`)).status, 409)
+  assert.equal((await admin('GET', `${at}/file/0`)).status, 409)             // sees the list, not the files
+  assert.equal((await dara('PUT', `${at}/file/0`, parts[0])).status, 409)
+  assert.equal((await dara('DELETE', at)).status, 403)
+  const got = await dara('GET', `${at}/file/1`)
+  assert.deepEqual([got.status, got.headers.get('x-parts'), got.text.length], [200, '2', 10])
+  assert.equal((await dara('PATCH', at, { step: 'received' })).status, 200)
+  assert.equal(k.env.PARCEL.all.get(id).rows(), 0)
+  assert.equal((await dara('GET', `${at}/file/0`)).status, 409)
+  await dara('PATCH', at, { done: 7 })
+  assert.deepEqual([(await seen(maly)).state, (await seen(maly)).done, (await seen(admin)).done], ['working', 7, 7])
+  assert.equal((await maly('PATCH', at, { done: 20 })).status, 409)
+  await send(dara)
+  assert.equal((await dara('PATCH', at, { step: 'sent', done: 20 })).status, 200)
+  k.sql("UPDATE packages SET updated = '2026-01-01T00:00:00Z' WHERE id = ?", id)
+  assert.equal((await seen(maly)).expired, true)
+  await send(dara)                                                   // so it is sent once more
+  assert.equal((await dara('PATCH', at, { step: 'sent', done: 20 })).status, 200)
+  assert.equal((await maly('GET', `${at}/file/1`)).status, 200)
+  assert.equal((await maly('PATCH', at, { step: 'received' })).status, 200)
+  assert.deepEqual([(await seen(dara)).state, k.env.PARCEL.all.get(id).rows()], ['finished', 0])
+  const log = (await admin('GET', '/api/activity')).json.entries.map((e) => `${e.username} ${e.action} ${e.detail}`)
+  for (const line of ['maly package.send 20 pages, First 20, to dara', 'dara package.get 20 pages, First 20, from maly', 'maly package.finish 20 pages, First 20, from dara']) assert.ok(log.includes(line), line)
+  assert.equal((await maly('DELETE', at)).status, 200)
+  assert.equal(await seen(dara), undefined)
+  // an account that goes takes the waiting files along
+  const next = (await make(maly)).json.id
+  await maly('POST', `${P}/${next}/file`, { size: 3 }); await maly('PUT', `${P}/${next}/file/0`, new Uint8Array(3)); await maly('PATCH', `${P}/${next}`, { step: 'sent' })
+  assert.equal(k.env.PARCEL.all.get(next).rows(), 1)
+  await admin('DELETE', '/api/users/dara')
+  assert.deepEqual([k.env.PARCEL.all.get(next).rows(), k.sql('SELECT * FROM packages').length], [0, 0])
 })

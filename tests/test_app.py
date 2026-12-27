@@ -24,6 +24,7 @@ import urllib.parse
 import urllib.request
 import wave
 import zipfile
+from contextlib import closing
 from pathlib import Path
 
 import pyarrow.parquet as pq
@@ -689,6 +690,126 @@ def test_speech(people):
     a.errors[:] = [e for e in a.errors if "404" not in e]
 
 
+def parcel_rows(site):
+    """How many parts of package files are on the server now."""
+    rows = 0
+    for f in Path(site[1]).rglob("*.sqlite"):
+        if "do" in f.parts and f.stat().st_size:
+            with closing(sqlite3.connect(f)) as db:            # an open connection would keep the server from deleting
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'parts'").fetchone():
+                    rows += db.execute("SELECT count(*) FROM parts").fetchone()[0]
+    return rows
+
+
+def test_packages(people, site):
+    boss, dara = people("manager"), people()
+    g, d = boss.page, dara.page
+    upload(boss, *[(f"page_{n}.jpg", photo(mark=n)) for n in (31, 32, 33)])
+    dara.go("/packages?tool=handwriting")
+    expect(d.locator("main")).to_contain_text("No packages for you yet")
+    expect(d.get_by_role("button", name="New package")).to_have_count(0)
+
+    boss.go("/packages?tool=handwriting")
+    g.get_by_role("button", name="New package").click()
+    form = g.locator("dialog[open] form")
+    expect(form).to_contain_text("Pages without text (3)")
+    form.get_by_label("For").select_option(dara.name)
+    form.get_by_label("Name of the package").fill("Batch one")
+    form.get_by_label("How many pages").fill("2")
+    if os.environ.get("SHOT"):
+        g.screenshot(path=os.environ["SHOT"].replace(".png", "-new.png"))
+    form.get_by_role("button", name="Send package").click()
+    row = g.locator("[data-package='Batch one']")
+    expect(row).to_contain_text(f"Waiting for {dara.name}", timeout=20_000)
+    assert parcel_rows(site) == 1
+    g.get_by_role("button", name="New package").click()         # what is with somebody is not offered again
+    expect(form).to_contain_text("Pages without text (1)")
+    g.keyboard.press("Escape")
+
+    dara.go("/tools")
+    d.get_by_role("link", name="1 package is waiting for you").click()
+    mine = d.locator("[data-package='Batch one']")
+    expect(mine).to_contain_text("2 pages, from " + boss.name)
+    mine.get_by_role("button", name="Receive").click()
+    expect(mine).to_contain_text("0 of 2 pages done", timeout=20_000)
+    assert parcel_rows(site) == 0                              # nothing stays on the server
+    mine.get_by_role("button", name="Open").click()
+    draw_lines(d)
+    with d.expect_response(lambda r: "/api/packages/" in r.url and r.request.method == "PATCH"):      # the sender sees it without any click
+        d.click("#btnReview")
+    boss.go("/packages?tool=handwriting")
+    expect(row).to_contain_text("1 of 2 pages done")
+    if os.environ.get("SHOT"):
+        g.screenshot(path=os.environ["SHOT"])
+
+    # both change the same page; closing the question loses nothing
+    boss.go("/handwriting#uploads/page_31.jpg")
+    expect(g.locator("#pageState")).not_to_be_empty()
+    draw_lines(g, ["របស់ខ្ញុំ"])
+    g.click("#btnSave")
+    expect(g.locator("#unsaved")).to_be_empty()
+    dara.go("/packages?tool=handwriting")
+    mine.get_by_role("button", name="Send back").click()
+    expect(d.locator("dialog[open]")).to_contain_text("1 page is not finished yet")
+    d.locator("dialog[open]").get_by_role("button", name="Send back").click()
+    expect(mine).to_contain_text("Sent back, waiting for", timeout=20_000)
+    boss.go("/packages?tool=handwriting")
+    row.get_by_role("button", name="Receive the work").click()
+    ask = g.locator("dialog[open]")
+    expect(ask).to_contain_text("You also changed 1 page")
+    g.keyboard.press("Escape")
+    expect(row).to_contain_text("has sent it back")
+    assert parcel_rows(site) == 1
+    row.get_by_role("button", name="Receive the work").click()
+    ask.get_by_role("button", name="Use the work of").click()
+    expect(row).to_contain_text("Finished", timeout=20_000)
+    assert parcel_rows(site) == 0
+    boss.go("/handwriting?show=reviewed")
+    expect(g.locator("#progressText")).to_contain_text("1 of 3")
+    expect(g.locator("#lines textarea").first).to_have_value(TEXTS[0])
+    dara.go("/packages?tool=handwriting")
+    expect(mine).to_contain_text("Finished")
+    dara.go("/handwriting")                                    # the copies are gone from the other browser
+    expect(d.locator("#listEmpty")).to_contain_text("No pages in this browser")
+
+    # recordings travel the same way
+    boss.go("/speech")
+    g.locator(".speech-drop").wait_for()
+    g.set_input_files("#speechFiles", [payload("Radio.wav", talk(32))])
+    expect(g.locator(".speech-list li")).to_have_count(1)
+    boss.go("/packages?tool=speech")
+    g.get_by_role("button", name="New package").click()
+    form.get_by_label("For").select_option(dara.name)
+    form.get_by_label("Name of the package").fill("Radio")
+    form.get_by_label("Radio.wav").check()
+    form.get_by_role("button", name="Send package").click()
+    row, mine = g.locator("[data-package='Radio']"), d.locator("[data-package='Radio']")
+    expect(row).to_contain_text("Waiting for", timeout=20_000)
+    dara.go("/packages?tool=speech")
+    mine.get_by_role("button", name="Receive").click()
+    expect(mine).to_contain_text("clips done", timeout=20_000)
+    mine.get_by_role("button", name="Open").click()
+    d.click(".speech-list a")
+    d.locator(".clips textarea").first.fill("សួស្តី")
+    expect(d.locator(".save-state")).to_contain_text("All changes saved", timeout=10_000)
+    dara.go("/packages?tool=speech")
+    expect(mine).to_contain_text("1 of ")
+    mine.get_by_role("button", name="Send back").click()
+    d.locator("dialog[open]").get_by_role("button", name="Send back").click()
+    expect(mine).to_contain_text("Sent back", timeout=20_000)
+    boss.go("/packages?tool=speech")
+    row.get_by_role("button", name="Receive the work").click()
+    expect(row).to_contain_text("Finished", timeout=20_000)
+    boss.go("/speech")
+    expect(g.locator(".speech-list")).to_contain_text("1 of ")
+    dara.go("/packages?tool=speech")
+    expect(mine).to_contain_text("Finished")
+    dara.go("/speech")
+    expect(d.locator(".speech-drop")).to_be_visible()
+    expect(d.locator(".speech-list li")).to_have_count(0)
+    assert parcel_rows(site) == 0
+
+
 def test_phone(people):
     a = people(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     upload(a, ("1.jpg", photo()))
@@ -711,6 +832,6 @@ def test_the_server_keeps_no_work(people, site):
         with sqlite3.connect(f) as db:
             tables |= {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"users", "activity"} <= tables
-    assert {t for t in tables if not t.startswith(("_", "sqlite", "d1_"))} == {"users", "sessions", "connections", "tokens", "codes", "activity", "limits", "meta"}
+    assert {t for t in tables if not t.startswith(("_", "sqlite", "d1_"))} == {"users", "sessions", "connections", "tokens", "codes", "activity", "limits", "meta", "packages"}
     for word in ["very_secret_name", TEXTS[0], "My talk", "hf_aaaa", PASSWORD, FIRST, OWN]:
         assert word.encode() not in everything, word

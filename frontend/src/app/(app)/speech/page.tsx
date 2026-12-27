@@ -13,6 +13,7 @@ import type { CutEditor, EditorHooks } from "@/lib/cut-editor";
 import { count, fmtDur } from "@/lib/format";
 import type { Seg } from "@/lib/types";
 import { onChange, report } from "../../../../../local/db.js";
+import { soon } from "../../../../../local/packages.js";
 import * as speech from "../../../../../local/speech.js";
 import { openSpeech, workOf } from "../../../../../local/work.js";
 import { readZip } from "../../../../../local/zip.js";
@@ -81,7 +82,7 @@ function Recordings({ onOpen, asked, onAnswered }: { onOpen: (id: string) => voi
               onDrop={e => { e.preventDefault(); setOver(false); add([...e.dataTransfer.files]); }}>
         <Icon name={busy ? "loader" : "upload"} className={busy ? "spin" : ""} />
         <b>{busy || "Drop recordings here, or click to choose"}</b>
-        <small>WAV, MP3, M4A, FLAC, OGG or a work file. They stay in this browser.</small>
+        <small>WAV, MP3, M4A, FLAC, OGG or a work file. They stay in this browser, unless you send them in a package.</small>
       </button>
       <input ref={pick} id="speechFiles" type="file" multiple hidden accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus,.webm,.zip"
              onChange={e => { add([...(e.target.files || [])]); e.target.value = ""; }} />
@@ -114,7 +115,7 @@ function Recording({ id, onBack }: { id: string; onBack: () => void }) {
   hooks.current = {
     save: async list => {
       const kept: Seg[] = await speech.save(id, list), many = typed.current.size;
-      typed.current.clear();
+      typed.current.clear(); soon();
       if (many) report("speech.text", many);
       take(kept);
     },

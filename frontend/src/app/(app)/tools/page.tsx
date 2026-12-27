@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useCrumbs, useSession } from "@/components/session";
-import { toolsFor } from "@/lib/tools";
+import { count } from "@/lib/format";
+import { toolsFor, waiting } from "@/lib/tools";
 
 export default function ToolsPage() {
   const { can } = useSession();
   const [state, setState] = useState<Record<string, string>>({});
+  const [packs, setPacks] = useState<{ kind: string }[]>([]);
   useCrumbs([["All tools"]]);
+  useEffect(() => { waiting().then(setPacks, () => {}); }, []);
   const tools = toolsFor(can).filter(t => t.km);
 
   useEffect(() => {
@@ -21,6 +24,7 @@ export default function ToolsPage() {
   return (
     <section className="tools">
       <h1>Choose a tool</h1>
+      {!!packs.length && <Link className="pack-news" href={`/packages?tool=${packs[0].kind}`}><Icon name="users" /> {count(packs.length, "package")} {packs.length === 1 ? "is" : "are"} waiting for you</Link>}
       <div className="tool-tiles">
         {tools.map(t => (
           <Link key={t.id} className="tool-tile" href={`/tools/${t.id}`} data-tool={t.id}>

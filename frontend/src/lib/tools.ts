@@ -3,6 +3,7 @@
 import LIST from "../../public/tools.json";
 import type { IconName } from "@/components/icon-sprite";
 import * as pages from "../../../local/pages.js";
+import * as packages from "../../../local/packages.js";
 import * as speech from "../../../local/speech.js";
 import { count } from "./format";
 
@@ -21,16 +22,20 @@ export interface Tool {
   state?: () => Promise<{ text: string; counts?: Record<string, number> }>;
 }
 
+/** Packages that wait for this person: new ones, and finished ones that came back. */
+export const waiting = async (kind?: string): Promise<{ kind: string }[]> => (await packages.load()).packages.filter((p: { kind: string; mine: boolean; sent: boolean; state: string; expired: boolean }) =>
+  !p.expired && (!kind || p.kind === kind) && ((p.mine && p.state === "waiting") || (p.sent && p.state === "returned")));
+
 const HW = "/handwriting";
 const STATE: Record<string, Tool["state"]> = {
   speech: async () => {
     const list = await speech.list();
-    return { text: list.length ? count(list.length, "recording") : "No recordings yet", counts: { "/speech": list.length } };
+    return { text: list.length ? count(list.length, "recording") : "No recordings yet", counts: { "/speech": list.length, "/packages?tool=speech": (await waiting("speech").catch(() => [])).length } };
   },
   handwriting: async () => {
     const list = await pages.summary(), of = (s: string) => list.filter((p: { status: string }) => p.status === s).length;
     return { text: list.length ? `${count(of("auto"), "page")} to review` : "No pages yet",
-             counts: { [`${HW}?show=auto`]: of("auto"), [`${HW}?show=reviewed`]: of("reviewed"), [`${HW}?open=draft`]: of("todo") } };
+             counts: { [`${HW}?show=auto`]: of("auto"), [`${HW}?show=reviewed`]: of("reviewed"), [`${HW}?open=draft`]: of("todo"), "/packages?tool=handwriting": (await waiting("handwriting").catch(() => [])).length } };
   },
 };
 export const TOOLS: Tool[] = (LIST as Tool[]).map(t => ({ ...t, state: STATE[t.id] }));
