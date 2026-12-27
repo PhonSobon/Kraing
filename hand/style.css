@@ -42,7 +42,8 @@ button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 .btn, .ghost, .icon { border-radius: 5px; padding: 6px 13px; font-size: var(--small); white-space: nowrap; }
 .btn { background: var(--sheet); border: 1px solid var(--rule); font-weight: 600; }
-.btn:hover:enabled { border-color: var(--mat); }
+.btn:hover:enabled, a.btn:hover { border-color: var(--mat); }
+a.btn { color: inherit; text-decoration: none; }
 .btn.primary { background: var(--mat); border-color: var(--mat); color: #fff; }
 .btn.primary:hover:enabled { background: var(--mat-dark); }
 .ghost { background: none; border: 1px solid transparent; color: var(--quiet); }

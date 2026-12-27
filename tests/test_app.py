@@ -193,7 +193,7 @@ def draw_lines(g, texts=TEXTS):
     box, same = None, 0
     for _ in range(100):                                   # until the photo is on the screen and stands still
         now = g.locator("#canvas").bounding_box()
-        same = same + 1 if now == box and now and abs(now["height"] / now["width"] - 1.3) < .02 else 0
+        same = same + 1 if now == box and now and now["width"] and now["height"] and abs(now["height"] / now["width"] - 1.3) < .02 else 0
         box = now
         if same > 5:
             break
@@ -472,15 +472,16 @@ def test_hub_push(people, way):
     g.click("#btnReview")
     expect(g.locator("#progressText")).to_contain_text("1 of 1 page reviewed")
     g.click("#btnHub")
-    g.fill("#hubToken", "hf_" + "b" * 20); g.click("#hubTokenSave")
-    expect(g.locator("#hubTokenError")).to_be_visible()
-    g.fill("#hubToken", "hf_" + "a" * 20); g.click("#hubTokenSave")
-    expect(g.locator("#hubForm")).to_be_visible()
-    assert g.locator("#hubRepo").input_value() == "tester/"       # the person writes the name
-    g.fill("#hubRepo", "tester/khmer-lines")
+    expect(g.get_by_label("Repo name")).to_be_visible()      # both fields in one window
+    if os.environ.get("SHOT"):
+        g.screenshot(path=os.environ["SHOT"])
+    g.fill("#hubRepo", "tester/khmer-lines"); g.fill("#hubToken", "hf_" + "b" * 20); g.click("#hubPush")
+    expect(g.locator("#hubError")).to_be_visible()
+    assert not hub.files
+    g.fill("#hubToken", "hf_" + "a" * 20)
     g.click("#hubPush")
     expect(g.locator("#hubDone")).to_be_visible(timeout=60_000)
-    expect(g.locator("#hubDoneText")).to_contain_text("The dataset has 3 lines in 1 Parquet file now. 1 page removed from this browser.")
+    expect(g.locator("#hubDoneText")).to_contain_text("The dataset has 3 lines in 1 Parquet file now. 1 page removed from Kraing.")
     assert hub.private is True and set(hub.files) == {"README.md", "kraing.json", "data/train-00000.parquet"} and hub.sent
     readme = hub.files["README.md"].decode()
     assert "Khmer Handwriting Lines" in readme and "1.jpg" not in readme and "| `train` | 3 |" in readme
@@ -663,9 +664,7 @@ def test_speech(people):
     hub = Hub(a, "basic")
     a.go("/speech?open=push")
     g.locator("dialog[open] input[type=password]").fill("hf_" + "a" * 20)
-    g.locator("dialog[open] button[type=submit]").click()
-    g.locator("dialog[open] input[type=radio]").first.wait_for()
-    g.get_by_label("Dataset name").fill("tester/my-speech")
+    g.get_by_label("Repo name").fill("tester/my-speech")
     g.locator("dialog[open] button[type=submit]").click()
     expect(g.locator("dialog[open]")).to_contain_text("Pushed privately", timeout=60_000)
     t = hub.rows()
@@ -681,7 +680,7 @@ def test_speech(people):
         g.wait_for_timeout(1200)
         a.go("/speech?open=push")
         g.locator("dialog[open] input[type=radio]").first.wait_for()
-        expect(g.get_by_label("Dataset name")).to_have_value("tester/my-speech")
+        expect(g.get_by_label("Repo name")).to_have_value("tester/my-speech")
         g.locator("dialog[open] button[type=submit]").click()
         expect(g.locator("dialog[open]")).to_contain_text(f"The dataset has {many} clips in 1 Parquet file now", timeout=60_000)
         g.locator("dialog[open] button", has_text="Close").click()

@@ -28,6 +28,7 @@
     <span class="job" id="job" role="status" hidden><span id="jobText"></span></span>
     <button class="btn" id="btnUpload" title="Add photos, PDF or ZIP files, or open a work file">Upload</button>
     <button class="btn" id="btnClaude" title="Let your own Claude Code read the new pages">Run Claude</button>
+    <a class="btn" id="btnPackages" href="/packages?tool=handwriting" title="Give pages to another person to review, or see the pages given to you">Packages</a>
     <button class="btn" id="btnExport">Export</button>
     <button class="btn" id="btnHub">Push to Hugging Face</button>
     <button class="btn" id="btnKeys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
@@ -171,25 +172,13 @@
   <h2 id="hubTitle">Push to Hugging Face</h2>
   <p id="hubWait">Checking your sign-in…</p>
 
-  <div id="hubSignIn" hidden>
-    <p id="hubReason"></p>
-    <form id="hubTokenForm">
-      <label class="field">Token key
-        <input id="hubToken" type="password" required autocomplete="new-password" spellcheck="false" placeholder="hf_…"></label>
-      <p class="hint">Make a token of the type <b>Write</b> at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a>. It is saved only in this browser and is sent to Hugging Face only.</p>
-      <p class="fail" id="hubTokenError" role="alert" hidden></p>
-      <div class="dialog-actions">
-        <button type="button" class="ghost" data-close>Close</button>
-        <button type="button" class="btn" id="hubRetry">Check again</button>
-        <button class="btn primary" id="hubTokenSave">Save token</button>
-      </div>
-    </form>
-  </div>
-
   <form id="hubForm" hidden>
-    <p><span id="hubReady"></span> <button type="button" class="link" id="hubChange">Change token</button></p>
-    <label class="field">Dataset name
+    <p id="hubReady"></p>
+    <label class="field">Repo name
       <input id="hubRepo" required maxlength="193" autocomplete="off" spellcheck="false" placeholder="account/dataset"></label>
+    <label class="field">HF_TOKEN
+      <input id="hubToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="hf_…"></label>
+    <p class="hint"><span id="hubWho"></span> Make a token of the type <b>Write</b> at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a>. It is saved only in this browser and is sent to Hugging Face only.</p>
     <fieldset>
       <legend>Who can see it</legend>
       <label class="choice"><input type="radio" name="vis" value="private" checked> Private: only you and people you add</label>

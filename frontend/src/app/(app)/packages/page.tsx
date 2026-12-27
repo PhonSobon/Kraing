@@ -173,7 +173,7 @@ function NewPackage({ kind, all, people, onClose, onSent, onAddPeople }: { kind:
         <option value="">Choose a person</option>{people.map(p => <option key={p.username} value={p.username}>{nameOf(p)} ({ROLE_LABEL[p.role!]})</option>)}</select></label>
       <label className="fld"><span>Name of the package</span><input required maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>
       {kind === "handwriting" && free && <>
-        <label className="pick"><input type="radio" name="what" checked={what === "drafts"} disabled={!free.drafts!.length} onChange={() => setWhat("drafts")} /> Pages with a draft, to review ({free.drafts!.length.toLocaleString("en-US")})</label>
+        <label className="pick"><input type="radio" name="what" checked={what === "drafts"} disabled={!free.drafts!.length} onChange={() => setWhat("drafts")} /> Pages drafted by Claude, to review ({free.drafts!.length.toLocaleString("en-US")})</label>
         <label className="pick"><input type="radio" name="what" checked={what === "empty"} disabled={!free.empty!.length} onChange={() => setWhat("empty")} /> Pages without text ({free.empty!.length.toLocaleString("en-US")})</label>
         <label className="fld"><span>How many pages</span><input type="number" required min={1} max={pages.length} value={many} onChange={e => setMany(e.target.value)} onBlur={() => setMany(m => String(Math.min(pages.length, Math.max(1, parseInt(m, 10) || 1))))} /></label></>}
       {kind === "speech" && free && <fieldset className="pack-pick"><legend>Recordings</legend>

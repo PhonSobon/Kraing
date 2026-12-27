@@ -36,6 +36,7 @@ export default function SpeechPage() {
 function Recordings({ onOpen, asked, onAnswered }: { onOpen: (id: string) => void; asked: string; onAnswered: () => void }) {
   useCrumbs([["Speech", "/tools/speech"], ["Recordings"]]);
   const { notify, askConfirm } = useNotify();
+  const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState("");
   const [over, setOver] = useState(false);
@@ -76,7 +77,8 @@ function Recordings({ onOpen, asked, onAnswered }: { onOpen: (id: string) => voi
   return (
     <section className="tools speech">
       <div className="speech-head"><h1>Recordings</h1>
-        {!!rows.length && <><button type="button" className="sec" onClick={() => setOut("export")}><Icon name="download" /> Export</button>
+        {!!rows.length && <><button type="button" className="sec" onClick={() => router.push("/packages?tool=speech")}><Icon name="users" /> Packages</button>
+          <button type="button" className="sec" onClick={() => setOut("export")}><Icon name="download" /> Export</button>
           <button type="button" className="sec" disabled={!written} onClick={() => setOut("push")}><Icon name="database" /> Push to Hugging Face</button></>}</div>
       <button type="button" className={`speech-drop${over ? " over" : ""}`} disabled={!!busy} onClick={() => pick.current?.click()}
               onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}

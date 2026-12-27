@@ -642,7 +642,7 @@ function renderRemoved() {
 
 // ---------- Hugging Face ----------
 function hubStep(id) {
-  for (const s of ["hubWait", "hubSignIn", "hubForm", "hubDone"]) $(s).hidden = s !== id;
+  for (const s of ["hubWait", "hubForm", "hubDone"]) $(s).hidden = s !== id;
 }
 async function hubCheck() {
   hubStep("hubWait");
@@ -650,14 +650,11 @@ async function hubCheck() {
   try {
     if (isDirty()) await save();
     const h = await api("GET", "api/hub");
-    if (!h.signed_in) {
-      $("hubReason").textContent = h.reason;
-      return hubStep("hubSignIn");
-    }
     $("hubReady").textContent = h.ready.lines
-      ? `Signed in as ${h.name}. Ready to push: ${plural(h.ready.lines, "line")} from ${plural(h.ready.pages, "reviewed page")}.`
-      : `Signed in as ${h.name}. Nothing to push yet: mark at least one page as reviewed first.`;
-    if (!$("hubRepo").value) $("hubRepo").value = h.repo || h.name + "/";
+      ? `Ready to push: ${plural(h.ready.lines, "line")} from ${plural(h.ready.pages, "reviewed page")}.`
+      : "Nothing to push yet: mark at least one page as reviewed first.";
+    showToken(h);
+    if (!$("hubRepo").value) $("hubRepo").value = h.repo || (h.signed_in ? h.name + "/" : "");
     $("hubPush").dataset.empty = h.ready.lines ? "" : "1";
     hubSync();
     hubStep("hubForm");
@@ -682,30 +679,18 @@ $("btnHub").onclick = () => {
   }
   ask($("hubDialog"));
 };
-$("hubRetry").onclick = hubCheck;
-$("hubChange").onclick = () => {
-  $("hubReason").textContent = "Paste the token key you want to use from now on.";
-  hubStep("hubSignIn");
-};
-$("hubTokenForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const b = $("hubTokenSave");
-  $("hubTokenError").hidden = true;
-  b.disabled = true;
-  b.textContent = "Checking…";
-  try {
-    await api("POST", "api/hub/token", { token: $("hubToken").value });
-    $("hubToken").value = "";
-    $("hubRepo").value = "";  // the new token may belong to another account
-    await hubCheck();
-  } catch (err) {
-    $("hubTokenError").textContent = err.message;
-    $("hubTokenError").hidden = false;
-  } finally {
-    b.disabled = false;
-    b.textContent = "Save token";
-  }
-};
+/** The field may stay empty while a token is saved in this browser. */
+function showToken({ signed_in, name, reason }) {
+  $("hubToken").value = "";
+  $("hubToken").required = !signed_in;
+  $("hubToken").placeholder = signed_in ? "Saved. Paste another one to change it" : "hf_…";
+  $("hubWho").textContent = signed_in ? `Signed in as ${name}.` : reason;
+}
+async function useToken() {
+  if (!$("hubToken").value.trim()) return;
+  await api("POST", "api/hub/token", { token: $("hubToken").value });
+  showToken(await api("GET", "api/hub"));
+}
 $("hubForm").onchange = hubSync;
 $("hubCheck").onclick = async () => {
   const b = $("hubCheck"), push = $("hubPush");
@@ -714,6 +699,7 @@ $("hubCheck").onclick = async () => {
   push.dataset.busy = "1";
   b.textContent = "Checking…";
   try {
+    await useToken();
     const r = await api("POST", "api/hub/check", { repo_id: $("hubRepo").value });
     $("hubCheckText").textContent = r.lines
       ? `Ready to add: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}, into ${r.files.map((f) => f.split("/").pop()).join(" and ")} (${(r.bytes / 1e6).toFixed(1)} MB after the push).`
@@ -741,8 +727,9 @@ $("hubForm").onsubmit = async (e) => {
   $("hubCheck").disabled = true;
   b.textContent = "Uploading…";
   try {
+    await useToken();
     const r = await api("POST", "api/hub/push", body);
-    $("hubDoneText").textContent = `${!r.lines ? "Nothing new to add" : r.private ? "Pushed privately" : "Published"}: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}. The dataset has ${plural(r.all, "line")} in ${plural(r.files, "Parquet file")} now.${r.removed ? ` ${plural(r.removed, "page")} removed from this browser.` : ""}`;
+    $("hubDoneText").textContent = `${!r.lines ? "Nothing new to add" : r.private ? "Pushed privately" : "Published"}: ${plural(r.lines, "line")} from ${plural(r.pages, "page")}. The dataset has ${plural(r.all, "line")} in ${plural(r.files, "Parquet file")} now.${r.removed ? ` ${plural(r.removed, "page")} removed from Kraing.` : ""}`;
     $("hubLink").href = r.url;
     $("hubLink").textContent = r.url;
     hubStep("hubDone");

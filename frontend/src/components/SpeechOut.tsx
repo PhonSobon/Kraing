@@ -56,14 +56,10 @@ export function SpeechPush({ rows, onClose }: { rows: Row[]; onClose: () => void
   const check = async () => { const s = await (await hub()).status(); setWho(s); if (s.signed_in) { const before = await info.get("hub-speech"); setRepo(r => r || before || `${s.name}/`); } };
   useEffect(() => { check().catch(e => setErr(e.message)); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault(); setErr(""); setStep("Checking…");
-    try { await (await hub()).saveToken(token); setToken(""); await check(); } catch (x: any) { setErr(x.message); }
-    setStep("");
-  };
   const push = async (e: FormEvent) => {
     e.preventDefault(); setErr(""); setStep("Working…");
     try {
+      if (token.trim()) { await (await hub()).saveToken(token); setToken(""); await check(); }
       const r = await speech.push(repo, { isPrivate: !open, confirmed: sure, keep: !remove }, setStep);
       if (r.lines) report("speech.push", r.lines);
       setDone(r);
@@ -75,16 +71,11 @@ export function SpeechPush({ rows, onClose }: { rows: Row[]; onClose: () => void
     {done ? <><p>{!done.lines ? "Nothing new to add" : open ? "Published" : "Pushed privately"}: {count(done.lines, "clip")}. The dataset has {count(done.all, "clip")} in {count(done.files, "Parquet file")} now. <a href={done.url} target="_blank" rel="noopener noreferrer">Open the dataset</a></p>
       {!!done.changed && <p>{count(done.changed, "clip")} with another text than before stayed here: the dataset keeps the first version.</p>}
       <div className="confirm-actions"><button type="button" onClick={onClose}>Close</button></div></>
-    : who && !who.signed_in ? <form onSubmit={save}>
-      <p>{who.reason}</p>
-      <label className="fld"><span>Token key</span><input type="password" autoComplete="off" required placeholder="hf_…" value={token} onChange={e => setToken(e.target.value)} /></label>
-      <p className="muted">Make a token of the type Write at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a>. It is saved only in this browser and is sent to Hugging Face only.</p>
-      <div className="errmsg" role="alert">{err}</div>
-      <div className="confirm-actions"><button type="button" className="sec" onClick={onClose}>Cancel</button><button type="submit" disabled={!token || !!step}>{step || "Save token"}</button></div>
-    </form>
     : <form onSubmit={push}>
-      {who && <p>Signed in as {who.name}. Ready to push: {count(written, "clip")} with text. <button type="button" className="link" onClick={() => setWho({ signed_in: false, reason: "Paste the token key you want to use from now on." })}>Change token</button></p>}
-      <label className="fld"><span>Dataset name</span><input required maxLength={193} spellCheck={false} placeholder="account/dataset" value={repo} onChange={e => setRepo(e.target.value)} /></label>
+      <p>{written ? `Ready to push: ${count(written, "clip")} with text.` : "Nothing to push yet: write the text of at least one clip first."}</p>
+      <label className="fld"><span>Repo name</span><input required maxLength={193} spellCheck={false} placeholder="account/dataset" value={repo} onChange={e => setRepo(e.target.value)} /></label>
+      <label className="fld"><span>HF_TOKEN</span><input type="password" autoComplete="new-password" required={!who?.signed_in} spellCheck={false} placeholder={who?.signed_in ? "Saved. Paste another one to change it" : "hf_…"} value={token} onChange={e => setToken(e.target.value)} /></label>
+      <p className="muted">{who && (who.signed_in ? `Signed in as ${who.name}. ` : `${who.reason} `)}Make a token of the type Write at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a>. It is saved only in this browser and is sent to Hugging Face only.</p>
       <label className="pick"><input type="radio" name="vis" checked={!open} onChange={() => setOpen(false)} /> Private: only you and people you add</label>
       <label className="pick"><input type="radio" name="vis" checked={open} onChange={() => setOpen(true)} /> Public: anyone can see and download it</label>
       {open && <label className="pick"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /> The speakers agreed, or I have the right, to publish these recordings. Other people may keep copies even if I delete it later.</label>}

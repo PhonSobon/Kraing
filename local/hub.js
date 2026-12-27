@@ -17,7 +17,7 @@ const STATS = ['<!-- numbers: written by the tool on every push -->', '<!-- end 
 const explain = (e) => {
   if (e instanceof Problem) return e
   const code = e?.statusCode
-  return new Problem(code === 401 ? 'Hugging Face did not accept your token. Paste a new token key'
+  return new Problem(code === 401 ? 'Hugging Face did not accept your token. Paste a new token'
     : code === 403 ? 'Your Hugging Face token cannot write there. Use a token with write access to this account.'
     : code === 412 || code === 409 ? 'Somebody else changed this dataset at the same moment. Your work is still here. Push again.'
     : code === 429 ? 'Hugging Face is limiting requests. Wait a few minutes and push again.'
@@ -27,7 +27,7 @@ const explain = (e) => {
 // ---------- the token ----------
 export async function status() {
   const accessToken = await info.get('hub-token')
-  if (!accessToken) return { signed_in: false, reason: 'Paste your Hugging Face token key. You do this once in this browser.' }
+  if (!accessToken) return { signed_in: false, reason: 'Paste your token. You do this once in this browser.' }
   try {
     const me = await whoAmI({ accessToken })
     return { signed_in: true, name: me.name, role: me.auth?.accessToken?.role }
@@ -49,7 +49,7 @@ const text = (name) => ({ name, type: 'BYTE_ARRAY', converted_type: 'UTF8', repe
 const schemaOf = (kind, columns) => [{ name: 'root', num_children: 1 + columns.length }, { name: kind, num_children: 2, repetition_type: 'OPTIONAL' },
   { name: 'bytes', type: 'BYTE_ARRAY', repetition_type: 'OPTIONAL' }, text('path'), ...columns.map(text)]
 const shape = (schema) => JSON.stringify(schema.map((e, i) => (i ? [e.name, e.type ?? null, e.num_children || 0, e.type ? e.repetition_type : null] : [e.num_children])))
-const token = async () => { const t = await info.get('hub-token'); if (!t) throw new Problem('Paste your Hugging Face token key first.'); return t }
+const token = async () => { const t = await info.get('hub-token'); if (!t) throw new Problem('Paste your Hugging Face token first.'); return t }
 
 /** What a push adds to. For a dataset that does not exist yet: an empty one. */
 export class Dataset {
