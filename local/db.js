@@ -1,4 +1,4 @@
-/** Where the work is kept: IndexedDB, in this browser only. Every account of Kraing has its own database. */
+/** Where this browser keeps the work: IndexedDB, one database for each account. sync.js brings it to the other browsers of the person. */
 export class Problem extends Error {
   constructor(message, status = 400) { super(message); this.status = status }
 }
@@ -33,6 +33,21 @@ export async function inside(names, mode, work) {
     work(stores, get).then((r) => { result = r }, (e) => { why = e; try { t.abort() } catch { fail(e) } })
   })
 }
+/** Remembers inside a transaction that something online must be deleted too. Needs the store "info". */
+export const dropped = (s, kind, key, sync) => { if (sync?.ver) s.info.put(sync.ver, `gone:${kind}/${key}`) }
+/** Small things that every browser of the person knows. A name has letters, digits, - and /. */
+export const notes = {
+  async all(prefix) {
+    const list = await inside(['info'], 'readonly', (s, get) => get(s.info.getAll(IDBKeyRange.bound(`note:${prefix}`, `note:${prefix}\uffff`))))
+    return Object.fromEntries(list.map((n) => [n.key.slice(prefix.length), n.value]))
+  },
+  get: async (name) => (await info.get(`note:${name}`))?.value,
+  set: (name, value) => inside(['info'], 'readwrite', async (s, get) => {
+    const old = await get(s.info.get(`note:${name}`))
+    if (value !== undefined) s.info.put({ key: name, value, rev: (old?.rev ?? 0) + 1, sync: old?.sync, updated_at: new Date().toISOString() }, `note:${name}`)
+    else if (old) { s.info.delete(`note:${name}`); dropped(s, 'note', name, old.sync) }
+  }).then(() => changed('notes')),
+}
 export const info = {
   get: (key) => inside(['info'], 'readonly', (s, get) => get(s.info.get(key))),
   set: (key, value) => inside(['info'], 'readwrite', (s, get) => get(value === undefined ? s.info.delete(key) : s.info.put(value, key))),
@@ -43,7 +58,10 @@ const channel = typeof window !== 'undefined' ? new BroadcastChannel('kraing') :
 const listeners = new Set()
 channel?.addEventListener('message', (e) => listeners.forEach((f) => f(e.data)))
 /** Something changed: `what` is "pages" or "speech". Also heard in this page when `here` is true. */
-export function changed(what, here = false) { channel?.postMessage(what); if (here) listeners.forEach((f) => f(what)) }
+export function changed(what, here = false) { channel?.postMessage(what); if (here) listeners.forEach((f) => f(what)); writers.forEach((f) => f()) }
+const writers = new Set()
+/** f() after every change this page of Kraing has made. */
+export const onWrite = (f) => { writers.add(f) }
 export const onChange = (f) => { listeners.add(f); return () => listeners.delete(f) }
 
 /** Tells the activity log how much was done. Only the kind of work and a number leave the browser. */

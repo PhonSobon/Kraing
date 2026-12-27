@@ -60,20 +60,20 @@ function Packages() {
     working.current = false; setBusy(null);
     await load().catch(e => notify(e.message, "error"));
   };
-  const receive = (p: Pack) => run(p, step => packages.receive(p, step), `${p.name} is in this browser now. You can start.`);
+  const receive = (p: Pack) => run(p, step => packages.receive(p, step), `${p.name} is in your account now. You can start.`);
   const sendBack = async (p: Pack) => {
     const now = here[p.id], left = now ? p.kind === "speech" ? now.amount - now.done : p.amount - now.done : 0;
-    const text = `${left > 0 ? `${count(left, UNIT[p.kind])} ${left === 1 ? "is" : "are"} not finished yet. ` : ""}Send ${p.name} back to ${nameOf(p.from)}? When ${nameOf(p.from)} has received it, it is removed from this browser.`;
+    const text = `${left > 0 ? `${count(left, UNIT[p.kind])} ${left === 1 ? "is" : "are"} not finished yet. ` : ""}Send ${p.name} back to ${nameOf(p.from)}? When ${nameOf(p.from)} has received it, it is removed from your account.`;
     if (await askConfirm(text, { title: "Send back", ok: "Send back" })) run(p, step => packages.sendBack(p, step), `${p.name} was sent back to ${nameOf(p.from)}.`);
   };
   const collect = async (p: Pack) => {
     const many = await packages.changedHere(p);
     if (many) setBoth({ p, many }); else take(p, true);
   };
-  const take = (p: Pack, theirs: boolean) => { setBoth(null); run(p, step => packages.collect(p, theirs, step), `The work of ${nameOf(p.to)} is in this browser now.`); };
+  const take = (p: Pack, theirs: boolean) => { setBoth(null); run(p, step => packages.collect(p, theirs, step), `The work of ${nameOf(p.to)} is in your account now.`); };
   const remove = async (p: Pack) => {
     const open = p.state !== "finished";
-    if (!await askConfirm(open ? `Take ${p.name} back from ${nameOf(p.to)}? Work they have not sent back does not come to you. Your own copy stays in your browser.` : `Remove ${p.name} from this list? The work stays in your browser.`,
+    if (!await askConfirm(open ? `Take ${p.name} back from ${nameOf(p.to)}? Work they have not sent back does not come to you. You keep your own copy.` : `Remove ${p.name} from this list? The work stays.`,
                           { title: open ? "Take back" : "Remove from the list", ok: open ? "Take back" : "Remove", danger: open })) return;
     await packages.remove(p).catch((e: Error) => notify(e.message, "error"));
     load().catch(e => notify(e.message, "error"));
@@ -99,7 +99,7 @@ function Packages() {
         {p.mine && p.state === "waiting" && !p.expired && <button disabled={!!busy} onClick={() => receive(p)}>Receive</button>}
         {p.mine && p.state === "working" && (here[p.id] ? <>
           <button className="sec" onClick={() => { if (p.kind === "speech") router.push("/speech"); else location.href = "/handwriting"; }}>Open</button>
-          <button disabled={!!busy} onClick={() => sendBack(p)}>Send back</button></> : <small className="muted">Opened in another browser</small>)}
+          <button disabled={!!busy} onClick={() => sendBack(p)}>Send back</button></> : <small className="muted">Coming from your other browser</small>)}
         {p.mine && p.state === "returned" && p.expired && here[p.id] && <button disabled={!!busy} onClick={() => sendBack(p)}>Send back again</button>}
         {p.sent && p.state === "returned" && !p.expired && <button disabled={!!busy} onClick={() => collect(p)}>Receive the work</button>}
         {!p.mine && <MoreMenu label="More"><button onClick={() => remove(p)}><Icon name={p.state === "finished" ? "trash" : "restore"} /> {p.state === "finished" ? "Remove from the list" : "Take back"}</button></MoreMenu>}
@@ -152,11 +152,11 @@ function NewPackage({ kind, all, people, onClose, onSent, onAddPeople }: { kind:
     return () => window.removeEventListener("beforeunload", leave);
   }, [step]);
   const pages = (what === "drafts" ? free?.drafts : free?.empty) || [];
-  const ids = kind === "speech" ? picked : pages.slice(0, Math.max(0, parseInt(many, 10) || 0));
+  const keys = kind === "speech" ? picked : pages.slice(0, Math.max(0, parseInt(many, 10) || 0));
   const go = async (e: FormEvent) => {
     e.preventDefault(); setErr(""); setStep("Working…");
     try {
-      await packages.send({ name: name.trim(), kind, to, ids }, setStep);
+      await packages.send({ name: name.trim(), kind, to, keys }, setStep);
       onSent(`${name.trim()} was sent to ${nameOf(people.find(p => p.username === to)!)}.`);
     } catch (x: any) { setErr(x.message); setStep(""); }
   };
@@ -181,7 +181,7 @@ function NewPackage({ kind, all, people, onClose, onSent, onAddPeople }: { kind:
       <p className="muted">The files wait on the website until the person has received them, 14 days at most. Then they are deleted there.</p>
       <div className="errmsg" role="alert">{err}</div>
       <div className="confirm-actions"><span className="muted" role="status">{step}</span><button type="button" className="sec" disabled={!!step} onClick={onClose}>Cancel</button>
-        <button type="submit" disabled={!!step || !to || !name.trim() || !ids.length}>Send package</button></div>
+        <button type="submit" disabled={!!step || !to || !name.trim() || !keys.length}>Send package</button></div>
     </form>}
   </dialog>;
 }

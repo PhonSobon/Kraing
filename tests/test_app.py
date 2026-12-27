@@ -770,7 +770,7 @@ def test_packages(people, site):
     dara.go("/packages?tool=handwriting")
     expect(mine).to_contain_text("Finished")
     dara.go("/handwriting")                                    # the copies are gone from the other browser
-    expect(d.locator("#listEmpty")).to_contain_text("No pages in this browser")
+    expect(d.locator("#listEmpty")).to_contain_text("No pages yet")
 
     # recordings travel the same way
     boss.go("/speech")
@@ -818,20 +818,102 @@ def test_phone(people):
         assert a.page.evaluate("document.documentElement.scrollWidth") <= 391, path
 
 
-def test_the_server_keeps_no_work(people, site):
-    """Runs last: whatever the other tests did, the database holds accounts, connections and the log, and no work."""
-    a = people()
+def test_the_server_keeps_work_apart(people, site):
+    """The database holds accounts, connections, packages and the log, and no work. The work is in the Store of its person."""
+    a, b = people(), people()
     upload(a, ("very_secret_name.jpg", photo()))
     draw_lines(a.page)
     a.page.click("#btnReview")
     expect(a.page.locator("#progressText")).to_contain_text("1 of 1")
-    files = [f for f in Path(site[1]).rglob("*.sqlite") if f.stat().st_size and {"d1", "do"} & set(f.parts)]
-    tables, everything = set(), b""
-    for f in files:
-        everything += f.read_bytes() + (Path(str(f) + "-wal").read_bytes() if Path(str(f) + "-wal").exists() else b"")
-        with sqlite3.connect(f) as db:
-            tables |= {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"users", "activity"} <= tables
+    expect(a.page.locator("#syncChip")).to_have_text("Saved online", timeout=15_000)
+    mine = a.api("GET", "/api/store?since=0&me=x")["items"]
+    assert [i["data"]["lines"][0]["text"] for i in mine if i["kind"] == "page"] == [TEXTS[0]]
+    assert b.api("GET", "/api/store?since=0&me=x")["items"] == []
+    assert b.context.request.get(f"{b.url}/api/store/file/{mine[0]['key']}/0").status == 404
+    tables, everything, d1 = set(), b"", b""
+    for f in [f for f in Path(site[1]).rglob("*.sqlite") if f.stat().st_size and {"d1", "do"} & set(f.parts)]:
+        raw = f.read_bytes() + (Path(str(f) + "-wal").read_bytes() if Path(str(f) + "-wal").exists() else b"")
+        everything += raw
+        if "d1" in f.parts:
+            d1 += raw
+            with closing(sqlite3.connect(f)) as db:
+                tables |= {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {t for t in tables if not t.startswith(("_", "sqlite", "d1_"))} == {"users", "sessions", "connections", "tokens", "codes", "activity", "limits", "meta", "packages"}
-    for word in ["very_secret_name", TEXTS[0], "My talk", "hf_aaaa", PASSWORD, FIRST, OWN]:
+    for word in ["very_secret_name", TEXTS[0], "My talk"]:
+        assert word.encode() not in d1, word
+    for word in ["hf_aaaa", PASSWORD, FIRST, OWN]:
         assert word.encode() not in everything, word
+
+
+def test_same_work_in_every_browser(people, chrome, site):
+    one = people()
+    two = Person(chrome, site).sign_in(one.name, OWN)          # the same account, another browser
+    a, b = one.page, two.page
+    upload(one, *[(f"page_{n}.jpg", photo(mark=n)) for n in (41, 42, 43)])
+    one.go("/handwriting#uploads/page_41.jpg")
+    expect(a.locator("#pageState")).not_to_be_empty()
+    draw_lines(a)
+    a.click("#btnReview")
+    expect(a.locator("#progressText")).to_contain_text("1 of 3")
+    expect(a.locator("#syncChip")).to_have_text("Saved online", timeout=15_000)
+
+    two.go("/handwriting?show=reviewed")                       # everything is there, also the photo
+    expect(b.locator("#progressText")).to_contain_text("1 of 3", timeout=15_000)
+    expect(b.locator("#lines textarea").first).to_have_value(TEXTS[0])
+    expect(b.locator("#canvas")).not_to_have_attribute("width", "0")
+    if os.environ.get("SHOT"):
+        b.wait_for_timeout(500); b.screenshot(path=os.environ["SHOT"])
+
+    b.locator("#lines textarea").first.fill("កែក្នុងកម្មវិធីទីពីរ")     # and changes go back
+    b.click("#btnSave")
+    expect(b.locator("#syncChip")).to_have_text("Saved online", timeout=15_000)
+    b.wait_for_timeout(500)
+    a.locator("#list button").first.click()
+    expect(a.locator("#pageName")).to_have_text("Page 1")
+    a.evaluate("dispatchEvent(new Event('focus'))")
+    expect(a.locator("#lines textarea").first).to_have_value("កែក្នុងកម្មវិធីទីពីរ", timeout=15_000)
+
+    # without internet both go on; the reviewed page wins over a newer one that is not reviewed
+    two.go("/handwriting#uploads/page_42.jpg")
+    expect(b.locator("#pageName")).to_have_text("Page 2")
+    draw_lines(b, ["ពិនិត្យហើយ"])
+    two.context.set_offline(True)
+    b.click("#btnReview")
+    expect(b.locator("#syncChip")).to_have_text("Not saved online", timeout=15_000)
+    a.locator("#list button").nth(1).click()
+    expect(a.locator("#pageName")).to_have_text("Page 2")
+    draw_lines(a, ["ព្រាង"])
+    a.click("#btnSave")
+    expect(a.locator("#syncChip")).to_have_text("Saved online", timeout=15_000)
+    a.wait_for_timeout(2500)
+    two.context.set_offline(False)
+    two.go("/handwriting?show=reviewed")
+    expect(b.locator("#progressText")).to_contain_text("2 of 3", timeout=15_000)
+    expect(b.locator("#syncChip")).to_have_text("Saved online", timeout=15_000)
+    b.wait_for_timeout(2500)
+    a.evaluate("dispatchEvent(new Event('focus'))")
+    expect(a.locator("#progressText")).to_contain_text("2 of 3", timeout=15_000)
+    expect(a.locator("#lines textarea").first).to_have_value("ពិនិត្យហើយ", timeout=15_000)
+
+    # recordings too; what is removed in one browser goes in the other
+    one.go("/speech")
+    a.locator(".speech-drop").wait_for()
+    a.set_input_files("#speechFiles", [payload("News.wav", talk(32))])
+    expect(a.locator(".speech-list li")).to_have_count(1)
+    expect(a.locator(".sync-chip")).to_have_text("Saved online", timeout=15_000)
+    a.wait_for_timeout(2500)
+    two.go("/speech")
+    b.locator(".speech-list a").click(timeout=20_000)
+    b.locator(".clips textarea").first.fill("សួស្តី")
+    expect(b.locator(".save-state")).to_contain_text("All changes saved", timeout=10_000)
+    b.wait_for_timeout(2500)
+    one.go("/speech")
+    expect(a.locator(".speech-list")).to_contain_text("1 of ", timeout=15_000)
+    a.get_by_role("button", name="Remove News.wav").click()
+    a.locator("dialog[open]").get_by_role("button", name="Remove").click()
+    expect(a.locator(".speech-list li")).to_have_count(0)
+    a.wait_for_timeout(2500)
+    two.go("/speech")
+    expect(b.locator(".speech-list li")).to_have_count(0, timeout=15_000)
+    two.context.close()
+    assert not [e for e in two.errors if "ERR_INTERNET_DISCONNECTED" not in e and "WebSocket" not in e]

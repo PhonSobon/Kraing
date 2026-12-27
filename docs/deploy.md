@@ -1,7 +1,8 @@
 # Put Kraing on Cloudflare
 
-Kraing runs on Cloudflare's free plan: one Worker, one small D1 database (accounts, connections, packages, activity) and two kinds of Durable
-Objects: one passes requests from Claude Code to the person's browser, the other keeps the files of a package until they are received.
+Kraing runs on Cloudflare's free plan: one Worker, one small D1 database (accounts, connections, packages, activity) and three kinds of Durable
+Objects: one passes requests from Claude Code to the person's browser, one keeps the files of a package until they are received, and one
+keeps the work of each account. The free plan has room for 5 GB of them; Kraing stops at 4.7 GB, and at 2 GB for one account.
 
 You need Node.js 24, a Cloudflare account and a domain on it.
 
@@ -27,4 +28,4 @@ Without GitHub: `git pull`, `npm ci`, `npm run db`, `npm run deploy`.
 
 A copy of the accounts: `npx wrangler d1 export kraing --remote --output accounts.sql`. Keep this file secret.
 
-The free plan allows 100,000 requests a day. If that is used up, the website answers again the next day; work in the browsers is not affected.
+The free plan allows 100,000 requests a day. If that is used up, the website answers again the next day; work in the browsers goes on and is sent later.

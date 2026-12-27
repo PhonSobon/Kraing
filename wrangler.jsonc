@@ -13,10 +13,10 @@
   },
   // The address needs a DNS record in the zone, with the orange cloud. What the record points to does not matter.
   "routes": [{ "pattern": "kraing.sobon-phon.me/*", "zone_name": "sobon-phon.me" }],
-  // Accounts, connected apps, the list of packages and the activity log.
+  // Accounts, connected apps, the list of packages and the activity log. The work itself is in the Stores, one for each account.
   "d1_databases": [{ "binding": "DB", "database_name": "kraing", "database_id": "2fc3308e-855c-4d17-9af0-fefebd7d2cbd", "migrations_dir": "migrations" }],
-  "durable_objects": { "bindings": [{ "name": "RELAY", "class_name": "Relay" }, { "name": "PARCEL", "class_name": "Parcel" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }, { "tag": "v2", "new_sqlite_classes": ["Parcel"] }],
+  "durable_objects": { "bindings": [{ "name": "RELAY", "class_name": "Relay" }, { "name": "PARCEL", "class_name": "Parcel" }, { "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }, { "tag": "v2", "new_sqlite_classes": ["Parcel"] }, { "tag": "v3", "new_sqlite_classes": ["Store"] }],
   "dev": { "port": 8040, "host": "localhost:8040" },
   "observability": { "enabled": true }
 }

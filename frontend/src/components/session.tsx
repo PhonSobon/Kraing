@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { getJson } from "@/lib/api";
 import { useAccount } from "../../../local/db.js";
 import { startRelay } from "../../../local/relay.js";
+import { startSync } from "../../../local/sync.js";
 import type { Me } from "@/lib/types";
 
 export { ROLE_LABEL } from "@/lib/roles";
@@ -32,8 +33,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [save, setSaveState] = useState<{ text: string; kind: SaveKind }>({ text: "", kind: "" });
 
   useEffect(() => {
-    // the work is in this browser; the relay lets the person's own Claude Code reach it while a page is open
-    const open = async (me: Me) => { await useAccount(me.home).catch(() => {}); startRelay(); setMe(me); };
+    // the work is in this browser and the same in the person's other browsers; the relay lets the person's own Claude Code reach it while a page is open
+    const open = async (me: Me) => { await useAccount(me.home).then(startSync).catch(() => {}); startRelay(); setMe(me); };
     getJson<{ user: Me | null }>("/api/auth/me")
       .then(j => !j.user ? router.replace("/login") : j.user.must_change ? router.replace("/change-password") : open(j.user))
       .catch(() => router.replace("/login"));

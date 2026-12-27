@@ -12,7 +12,9 @@ import { BrandName, Logo } from "./Logo";
 import { PasswordRules } from "./PasswordRules";
 import { useNotify } from "./notify";
 import { useSession } from "./session";
+import { syncNow } from "../../../local/sync.js";
 import { SideMenu } from "./SideMenu";
+import { SyncChip } from "./SyncChip";
 import { ThemeSwitch } from "./theme";
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -40,6 +42,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const logout = async () => {
     window.dispatchEvent(new Event("app:flush"));     // pages save what is still pending
     await new Promise(r => setTimeout(r, 300));
+    await Promise.race([syncNow(), new Promise(r => setTimeout(r, 4000))]);      // the last changes go online first
     await api("/api/auth/logout").catch(() => {});
     sessionStorage.removeItem(LATER);
     location.href = "/login";
@@ -76,6 +79,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className={`save-state${save.kind === "err" ? " err" : ""}`}>
               {save.text && save.kind === "ok" && <Icon name="check" />}{save.text && save.kind === "err" && <Icon name="alert" />}{save.text}
             </span>
+            <SyncChip />
             <ConnectChip />
             <ThemeSwitch className="bar-theme" />
             <div className="me">

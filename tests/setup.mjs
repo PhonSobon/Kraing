@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { sha256 } from '../worker/auth.js'
-import worker, { Parcel } from '../worker/index.js'
+import worker, { Parcel, Store } from '../worker/index.js'
 
 const FOLDER = new URL('../migrations/', import.meta.url)
 const SCHEMA = readdirSync(FOLDER).sort().map((f) => readFileSync(new URL(f, FOLDER), 'utf8')).join('\n')
@@ -26,14 +26,14 @@ function d1() {
   }
 }
 
-/** The storage of the Parcels: one small SQLite database each. */
-function parcels() {
+/** The storage of the Parcels and Stores: one small SQLite database each. */
+function objects(Kind) {
   const all = new Map()
   return { all, idFromName: (n) => n, get: (id) => {
     if (!all.has(id)) {
       const make = () => new DatabaseSync(':memory:'), box = { db: make(), alarm: null }
       const exec = (q, ...a) => { const rows = box.db.prepare(q).all(...a.map((x) => (x instanceof ArrayBuffer ? new Uint8Array(x) : x))); return { one: () => rows[0], toArray: () => rows } }
-      box.parcel = new Parcel({ storage: { sql: { exec }, setAlarm: async (t) => { box.alarm = t }, deleteAlarm: async () => { box.alarm = null }, deleteAll: async () => { box.db = make(); box.empty = true } } })
+      box.parcel = new Kind({ storage: { transactionSync: (f) => f(), sql: { exec }, setAlarm: async (t) => { box.alarm = t }, deleteAlarm: async () => { box.alarm = null }, deleteAll: async () => { box.db = make(); box.empty = true } } })
       box.rows = () => box.db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'parts'").get().n && box.db.prepare('SELECT count(*) AS n FROM parts').get().n
       all.set(id, box)
     }
@@ -44,7 +44,7 @@ function parcels() {
 export async function kraing() {
   const calls = [], relay = { answer: null }
   const env = {
-    PARCEL: parcels(),
+    PARCEL: objects(Parcel), STORE: objects(Store),
     DB: d1(), ASSETS: { fetch: async () => new Response('<html>', { headers: { 'content-type': 'text/html' } }) },
     RELAY: { idFromName: (n) => n, get: (id) => ({ fetch: async (url, init) => {
       if (String(url.url ?? url).endsWith('/close')) { calls.push([id, 'close']); return new Response() }

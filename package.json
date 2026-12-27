@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Tools for making Khmer language data: speech and handwriting. Files stay in the browser of the person.",
+  "description": "Tools for making Khmer language data: speech and handwriting. Every person has their work in every browser.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "wrangler dev --local",

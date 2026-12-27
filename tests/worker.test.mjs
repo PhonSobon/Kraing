@@ -219,3 +219,41 @@ test('packages go to one person, come back, and leave nothing online', async () 
   await admin('DELETE', '/api/users/dara')
   assert.deepEqual([k.env.PARCEL.all.get(next).rows(), k.sql('SELECT * FROM packages').length], [0, 0])
 })
+
+test('the work of an account is the same everywhere, and only its person gets it', async () => {
+  const k = await kraing(), dara = await k.browser('dara'), sok = await k.browser('sok'), admin = await k.browser('admin'), S = '/api/store', key = 'a1'.repeat(32)
+  const save = async (b, me, items, gone = []) => (await b('POST', S, { me, items, gone })).json.answers, since = async (b, n, me) => (await b('GET', `${S}?since=${n}&me=${me}`)).json
+  const page = (base, text, size = 1_500_004) => ({ kind: 'page', key, base, size, data: { id: 'a.jpg', status: 'auto', lines: [{ text }] } })
+  assert.deepEqual(await save(dara, 'A', [page(0, 'one')]), [{ file: true }])                   // first the photo
+  assert.equal((await dara('PUT', `${S}/file/${key}/0`, new Uint8Array(1_500_000))).status, 200)
+  assert.deepEqual(await save(dara, 'A', [page(0, 'one')]), [{ file: true }])                   // all of it
+  assert.equal((await dara('PUT', `${S}/file/${key}/1`, new Uint8Array(4))).status, 200)
+  assert.deepEqual(await save(dara, 'A', [page(0, 'one')]), [{ ver: 1 }])
+  assert.equal((await admin('GET', '/api/users')).json.users.find((u) => u.username === 'dara').space, 1_500_004)
+  assert.deepEqual((await since(dara, 0, 'A')).items, [{ kind: 'page', key, ver: 1, own: true }])
+  const there = await since(dara, 0, 'B')
+  assert.deepEqual([there.items[0].data.lines[0].text, there.next, there.more], ['one', 1, false])
+  assert.deepEqual(await save(dara, 'B', [page(1, 'two', null)]), [{ ver: 2 }])
+  assert.deepEqual(await save(dara, 'A', [page(1, 'old')]), [{ newer: true }])                  // B was faster
+  assert.equal((await since(dara, 1, 'A')).items[0].data.lines[0].text, 'two')
+  // nobody else, not even an administrator
+  for (const b of [sok, admin]) { assert.deepEqual((await since(b, 0, 'x')).items, []); assert.equal((await b('GET', `${S}/file/${key}/0`)).status, 404) }
+  assert.equal((await (await k.browser())('GET', S)).status, 401)
+  for (const bad of [{ items: [] }, { me: 'A', items: [{ ...page(0, 'x'), key: '../x' }] }, { me: 'A', items: [{ ...page(0, 'x'), kind: 'x' }] }, { me: 'A', items: 'x' }, { me: 'A', gone: [{ kind: 'page', key }] }]) assert.equal((await dara('POST', S, bad)).status, 400)
+  for (const p of [`${S}/file/zz/0`, `${S}/file/${key}/x`]) assert.equal((await dara('GET', p)).status, 400)
+  await save(dara, 'A', [], [{ kind: 'page', key, base: 1 }])                                    // deleting an old version does nothing
+  assert.equal((await dara('GET', `${S}/file/${key}/0`)).status, 200)
+  await save(dara, 'A', [], [{ kind: 'page', key, base: 2 }])
+  assert.deepEqual((await since(dara, 2, 'B')).items, [{ kind: 'page', key, ver: 3, data: null }])
+  assert.equal((await dara('GET', `${S}/file/${key}/0`)).status, 404)
+  assert.equal((await admin('GET', '/api/users')).json.users.find((u) => u.username === 'dara').space, 0)
+  const notes = Array.from({ length: 290 }, (_, n) => ({ kind: 'note', key: `n/${n}`, base: 0, size: null, data: { value: 'x'.repeat(4000) } }))
+  await save(dara, 'A', notes)
+  let at = 3, got = 0
+  for (let more = true; more; ) { const r = await since(dara, at, 'B'); got += r.items.length; at = r.next; more = r.more }
+  assert.equal(got, 290)
+  k.sql("UPDATE users SET space = 4699999999 WHERE username = 'sok'")
+  assert.equal((await dara('PUT', `${S}/file/${key}/0`, new Uint8Array(4))).status, 507)
+  await admin('DELETE', '/api/users/dara')
+  assert.ok(k.env.STORE.all.get('dara').empty)
+})

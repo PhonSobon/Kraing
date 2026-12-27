@@ -88,7 +88,7 @@ export function SpeechPush({ rows, onClose }: { rows: Row[]; onClose: () => void
       <label className="pick"><input type="radio" name="vis" checked={!open} onChange={() => setOpen(false)} /> Private: only you and people you add</label>
       <label className="pick"><input type="radio" name="vis" checked={open} onChange={() => setOpen(true)} /> Public: anyone can see and download it</label>
       {open && <label className="pick"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /> The speakers agreed, or I have the right, to publish these recordings. Other people may keep copies even if I delete it later.</label>}
-      <label className="pick"><input type="checkbox" checked={remove} onChange={e => setRemove(e.target.checked)} /> After the push, remove finished recordings from this browser to free the space</label>
+      <label className="pick"><input type="checkbox" checked={remove} onChange={e => setRemove(e.target.checked)} /> After the push, remove finished recordings from Kraing to free the space</label>
       <p className="muted">New clips are added to the last Parquet file of the dataset. At 250 MB the next file begins. In a recording that is not finished, the pushed clips are left out.</p>
       <div className="errmsg" role="alert">{err}</div>
       <div className="confirm-actions"><span className="muted" role="status">{step}</span><button type="button" className="sec" onClick={onClose}>Cancel</button>

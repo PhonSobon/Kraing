@@ -11,12 +11,12 @@ import { When } from "@/components/When";
 import { useNotify } from "@/components/notify";
 import { ROLE_LABEL, useCrumbs, useSession } from "@/components/session";
 import { api, del, getJson, newPassword } from "@/lib/api";
-import { count } from "@/lib/format";
+import { count, fmtSize } from "@/lib/format";
 import { isStrong } from "@/lib/password";
 
 interface UserRow {
   username: string; name: string; role: string; active: boolean; created: string;
-  must_change: boolean; last_login: string | null; last_seen: string | null;
+  space: number; must_change: boolean; last_login: string | null; last_seen: string | null;
 }
 interface RoleRow { id: string; label: string; description: string;}
 
@@ -61,7 +61,7 @@ export default function UsersPage() {
   };
 
   const remove = async (u: UserRow) => {
-    if (!await askConfirm(`Delete ${u.username}? Their activity stays in the log. Deactivating keeps the account instead.`,
+    if (!await askConfirm(`Delete ${u.username}? Their pages and recordings online are deleted too. Their activity stays in the log. Deactivating keeps the account instead.`,
                           { title: "Delete user", ok: "Delete", danger: true })) return;
     try { await del(`/api/users/${encodeURIComponent(u.username)}`); notify(`${u.username} deleted.`, "success"); }
     catch (x: any) { notify(x.message, "error"); }
@@ -69,7 +69,7 @@ export default function UsersPage() {
   };
 
   const toggleActive = async (u: UserRow) => {
-    if (u.active && !await askConfirm(`Deactivate ${u.username}? They are signed out and cannot sign in until activated again. The work in their browser stays.`,
+    if (u.active && !await askConfirm(`Deactivate ${u.username}? They are signed out and cannot sign in until activated again. Their work stays.`,
                                       { title: "Deactivate user", ok: "Deactivate", danger: true })) return;
     patch(u.username, { active: !u.active }, `${u.username} ${u.active ? "deactivated" : "activated"}.`);
   };
@@ -144,7 +144,8 @@ export default function UsersPage() {
                       {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
                     </select></td>
                     <td className="opt">{u.active ? <span className="st done">Active</span> : <span className="st skipped">Deactivated</span>}
-                      {u.must_change && <div className="pkg-sub">First password not changed yet</div>}</td>
+                      {u.must_change && <div className="pkg-sub">First password not changed yet</div>}
+                      {u.space > 0 && <div className="pkg-sub">{fmtSize(u.space)} of files online</div>}</td>
                     <td className="opt"><When at={u.last_login} none="Never" /></td>
                     <td><div className="acts end"><MoreMenu label="Manage">
                       <button onClick={() => router.push(`/activity?user=${encodeURIComponent(u.username)}`)}><Icon name="clock" /> See activity</button>

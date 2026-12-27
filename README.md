@@ -13,19 +13,22 @@ A website for making Khmer language data: **https://kraing.sobon-phon.me**
 
 ## Where your work is
 
-**Your photos, recordings and text stay in your own browser.** The website stores only:
+**Your photos, recordings and text are saved in your account.** Sign in in another browser or on another computer and you see the same pages
+and the same reviewed work. Only you see them; other people see only what you send them in a package. The website stores:
 
+- your pages, recordings and texts, until you remove them or push them to Hugging Face,
 - the accounts (a hash of the password key, never the password),
 - which Claude Code is connected,
 - the activity log: who did what, when, how many and from which IP address. No file names and no text,
 - the list of packages, and the files of a package while it waits for the other person: 14 days at most.
 
-This has two results you must know:
+Good to know:
 
-- **Save a work file often** (**Export**, then **A work file**). If you clear the browser's data or lose the computer, the work is gone.
-- **Your work does not follow you** to another browser or computer. Open the work file there under **Upload**.
-
-When Claude Code opens a page, the picture of that page goes through the website to Claude. The website does not store it.
+- At the top you see **Saved online**. While it says **Saving online**, keep the page open. Without internet you can go on working; it is sent later.
+- If you change the same page in two browsers at the same time, a reviewed page wins; otherwise the one changed last stays.
+- After a push to Hugging Face, finished work is removed from Kraing, in every browser. The free space is about 5 GB for everybody together.
+- The person who runs the website on Cloudflare can technically read what is stored there.
+- For a copy of your own: **Export**, then **A work file**.
 
 ## Start
 
@@ -56,7 +59,7 @@ An administrator or a project manager gives work to other people with **packages
 
 1. Open **Packages**, click **New package**, choose the person and the pages or recordings, and click **Send package**.
 2. The other person signs in, opens **Packages** and clicks **Receive**. They do the work and click **Send back**. You see how far they are.
-3. Click **Receive the work**. The finished work is in your browser, ready to export or push.
+3. Click **Receive the work**. The finished work is in your account, ready to export or push.
 
 The files wait on the website only until the other person has received them, and are deleted then. Without packages, a work file does the same:
 **Export**, **A work file**, send the ZIP, and the other person opens it under **Upload**.
@@ -69,7 +72,7 @@ If both have the same page of a work file, the version that was changed last sta
 |---|---|
 | Handwriting, **Export** | `lines/images/*.png` with `lines/labels.jsonl`, `pages.jsonl`, `paddle_det/Label.txt` |
 | Speech, **Export** | `<recording>/wavs/*.wav` (16 kHz, mono) and `<recording>/metadata.json` |
-| **Push to Hugging Face** | Adds your finished work to the dataset you name: `data/train-00000.parquet` until it has 250 MB, then `train-00001.parquet`, and so on. Then removes it from the browser, to free the space |
+| **Push to Hugging Face** | Adds your finished work to the dataset you name: `data/train-00000.parquet` until it has 250 MB, then `train-00001.parquet`, and so on. Then removes it from Kraing, to free the space |
 
 A push never deletes anything in the dataset and never adds the same page or clip twice. Everything goes into `train`. The ZIP export marks each page and recording as train, validation or test (80/10/10).
 

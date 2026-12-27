@@ -64,11 +64,11 @@ function checked(p, width, height) {
 }
 const cleanPath = (v) => String(v).split(/[/\\]+/).map((s) => s.replace(/[<>:"|?*\x00-\x1f\x7f]/g, '_')).filter((s) => s && !/^\.+$/.test(s)).join('/').slice(-300)
 
-/** -> { added, updated, same, problems, ids }. A page both have: the one changed last stays.
+/** -> { added, updated, same, problems, keys, fresh }: `keys` are all pages (by hash), `fresh` the new ones. A page both have: the one changed last stays.
  * A package that comes back brings `newer(page here)`: true takes the one of the package, false keeps the one here.
  * @param {(n: number) => void} progress @param {((mine: any) => boolean | undefined) | null} newer */
 export async function openPages(data, entries, progress = () => {}, newer = null) {
-  const files = new Map(entries.map((e) => [e.name, e])), adder = await pages.Adder.start(), out = { added: [], updated: 0, same: 0, problems: [], ids: [] }
+  const files = new Map(entries.map((e) => [e.name, e])), adder = await pages.Adder.start(), out = { added: [], updated: 0, same: 0, problems: [], keys: [], fresh: [] }
   for (const p of data.pages) {
     const name = cleanPath(p?.image || p?.file || 'page')
     try {
@@ -79,10 +79,10 @@ export async function openPages(data, entries, progress = () => {}, newer = null
       let [width, height] = [p.width, p.height]
       if (!(Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0)) { const img = await upright(photo); width = img.width; height = img.height; img.close() }
       const work = checked(p, width, height), page = await adder.add(name, photo, { width, height }, work)
-      if (page) { out.added.push(page.id); out.ids.push(page.id) }
+      if (page) { out.added.push(page.id); out.keys.push(page.hash); out.fresh.push(page.hash) }
       else {
         const mine = adder.hashes.get(await sha256(await photo.arrayBuffer()))
-        out.ids.push(mine.id)
+        out.keys.push(mine.hash)
         if (newer?.(mine) ?? moment(work.updated_at) > moment(mine.updated_at)) {
           await inside(['pages'], 'readwrite', async (s, get) => { const now = await get(s.pages.get(mine.id)); if (now) s.pages.put({ ...now, ...work, rev: now.rev + 1 }) })
           out.updated++
@@ -97,7 +97,7 @@ export async function openPages(data, entries, progress = () => {}, newer = null
 }
 /** @param {(n: number) => void} progress @param {((mine: any) => boolean | undefined) | null} newer */
 export async function openSpeech(data, entries, progress = () => {}, newer = null) {
-  const files = new Map(entries.map((e) => [e.name, e])), out = { added: [], updated: 0, same: 0, problems: [], ids: [] }
+  const files = new Map(entries.map((e) => [e.name, e])), out = { added: [], updated: 0, same: 0, problems: [], keys: [], fresh: [] }
   for (const r of data.recordings) {
     const name = cleanPath(r?.name || 'recording')
     try {
@@ -106,9 +106,9 @@ export async function openSpeech(data, entries, progress = () => {}, newer = nul
       const number = (v) => (typeof v === 'number' && v >= 0 && v < 1e6 ? v : NaN)
       const segments = (Array.isArray(r.segments) ? r.segments : []).slice(0, 50000).map((s, k) => ({ id: k + 1, start: number(s.start), end: number(s.end), text: text(s.text, 5000) ?? '', deleted: s.deleted === true })).filter((s) => s.end > s.start)
       const blob = await entry.blob(), made = await speech.add(name, blob, segments.length ? segments : null)
-      if (made) { out.added.push(made.id); out.ids.push(made.id); continue }
+      if (made) { out.added.push(made.id); out.keys.push(made.id); out.fresh.push(made.id); continue }
       const id = (await sha256(await blob.arrayBuffer())).slice(0, 16)
-      out.ids.push(id)
+      out.keys.push(id)
       const taken = await inside(['recordings'], 'readwrite', async (s, get) => {
         const mine = await get(s.recordings.get(id))
         if (!mine || !segments.length || !(newer?.(mine) ?? moment(r.updated_at) > moment(mine.updated_at))) return false

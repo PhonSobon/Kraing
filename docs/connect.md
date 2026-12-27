@@ -11,7 +11,7 @@ claude mcp login kraing
 
 Your browser opens. Sign in to Kraing and click **Allow**. Kraing never sees your Claude password, and Claude never sees your Kraing password.
 
-**Keep a page of Kraing open in your browser while Claude works.** The photos are there, and Claude reads them through that page.
+**Keep a page of Kraing open in your browser while Claude works.** Claude reads the photos through that page.
 
 You can ask, for example:
 
@@ -24,7 +24,7 @@ To stop, open **Claude Code**, **Connect Claude Code** in Kraing and click **Dis
 
 | You see | Do this |
 |---|---|
-| "open Kraing in the browser first" | Open Kraing in the browser where your pages are, and sign in as the same person |
+| "open Kraing in the browser first" | Open Kraing in any browser and sign in as the same person |
 | "Needs authentication" | Run `claude mcp login kraing` again |
 | "Somebody changed this page meanwhile" | Ask Claude to open the page again |
 | Claude reads another person's pages | It cannot. Each person's Claude sees only that person's open browser |

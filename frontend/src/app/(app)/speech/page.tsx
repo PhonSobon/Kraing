@@ -27,7 +27,8 @@ export default function SpeechPage() {
   const read = useCallback(() => { const q = new URLSearchParams(location.search); setOpen(q.get("id") || ""); setAsked(q.get("open") || ""); }, []);
   useEffect(() => { read(); window.addEventListener("popstate", read); return () => window.removeEventListener("popstate", read); }, [read]);
   const go = (id: string) => { window.history.pushState(null, "", id ? `/speech?id=${id}` : "/speech"); read(); window.scrollTo(0, 0); };
-  return open ? <Recording key={open} id={open} onBack={() => go("")} />
+  const [again, setAgain] = useState(0);
+  return open ? <Recording key={open + again} id={open} onBack={() => go("")} onNewer={() => setAgain(n => n + 1)} />
               : <Recordings onOpen={go} asked={asked} onAnswered={() => { setAsked(""); router.replace("/speech"); }} />;
 }
 
@@ -65,7 +66,7 @@ function Recordings({ onOpen, asked, onAnswered }: { onOpen: (id: string) => voi
     problems.forEach(p => notify(p, "error"));
   };
   const remove = async (r: Row) => {
-    if (!await askConfirm(`Remove ${r.name} and its ${count(r.clips, "clip")} from this browser? This cannot be undone.`, { title: "Remove recording", ok: "Remove", danger: true })) return;
+    if (!await askConfirm(`Remove ${r.name} and its ${count(r.clips, "clip")} from your account? This cannot be undone.`, { title: "Remove recording", ok: "Remove", danger: true })) return;
     await speech.remove(r.id).catch((e: Error) => notify(e.message, "error"));
     load();
   };
@@ -82,7 +83,7 @@ function Recordings({ onOpen, asked, onAnswered }: { onOpen: (id: string) => voi
               onDrop={e => { e.preventDefault(); setOver(false); add([...e.dataTransfer.files]); }}>
         <Icon name={busy ? "loader" : "upload"} className={busy ? "spin" : ""} />
         <b>{busy || "Drop recordings here, or click to choose"}</b>
-        <small>WAV, MP3, M4A, FLAC, OGG or a work file. They stay in this browser, unless you send them in a package.</small>
+        <small>WAV, MP3, M4A, FLAC, OGG or a work file. Only you see them, unless you send them in a package.</small>
       </button>
       <input ref={pick} id="speechFiles" type="file" multiple hidden accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus,.webm,.zip"
              onChange={e => { add([...(e.target.files || [])]); e.target.value = ""; }} />
@@ -99,7 +100,7 @@ function Recordings({ onOpen, asked, onAnswered }: { onOpen: (id: string) => voi
 }
 
 // ---------- one recording ----------
-function Recording({ id, onBack }: { id: string; onBack: () => void }) {
+function Recording({ id, onBack, onNewer }: { id: string; onBack: () => void; onNewer: () => void }) {
   const { notify, askConfirm } = useNotify();
   const [rec, setRec] = useState<{ name: string; duration: number } | null>(null);
   useCrumbs([["Speech", "/tools/speech"], ["Recordings", "/speech"], [rec?.name || ""]]);
@@ -137,14 +138,14 @@ function Recording({ id, onBack }: { id: string; onBack: () => void }) {
     let url = "", on = true;
     (async () => {
       try {
-        const r = await speech.load(id);
+        const r = await speech.loadWave(id);
         url = URL.createObjectURL(await speech.sound(id));
         if (!on) return;
         setRec({ name: r.name, duration: r.duration });
         ed.load({ src: url, name: r.name, duration: r.duration, offset: 0 }, r.segments, r.peaks, speech.PEAKS);
       } catch (e: any) { notify(e.message, "error"); onBack(); }
     })();
-    const off = onChange((what: string) => { if (what === "speech") speech.load(id).then((r: any) => take(r.segments), () => {}); });
+    const off = onChange((what: string) => { if (what === `rec:${id}`) { if (!ed.savePending) speech.load(id).then(onNewer, onBack); } else if (what === "speech") speech.load(id).then((r: any) => take(r.segments), () => {}); });
     const flush = () => { ed.saveNow().catch(() => {}); };
     const leave = (e: BeforeUnloadEvent) => { if (ed.savePending) { flush(); e.preventDefault(); } };
     window.addEventListener("app:flush", flush); window.addEventListener("beforeunload", leave);
@@ -161,7 +162,7 @@ function Recording({ id, onBack }: { id: string; onBack: () => void }) {
   const again = async (seconds: number) => {
     if (!ed) return;
     if (ed.segs.some(s => s.text) && !await askConfirm("Cut this recording again? The text you wrote is removed. You can undo this.", { title: "Cut again", ok: "Cut again", danger: true })) return;
-    const r = await speech.load(id);
+    const r = await speech.loadWave(id);
     ed.pushUndo();
     ed.setSegments(speech.cutAtPauses(r.peaks, r.duration, seconds));
     ed.dirty();

@@ -21,7 +21,7 @@ export default function Home() {
       </header>
       <main>
         <h1 lang="km">ប្រែអក្សរដៃ និងសំឡេងខ្មែរ ទៅជាទិន្នន័យ</h1>
-        <p>Turn Khmer handwriting and speech into data. Your files stay in your browser.</p>
+        <p>Turn Khmer handwriting and speech into data. Only you see your files.</p>
         <Link className="start-go" href={me ? "/tools" : "/login"} style={me === undefined ? { visibility: "hidden" } : undefined}>{me ? "Open the tools" : "Sign in"}</Link>
         <nav className="folds" aria-label="Tools">
           {TOOLS.filter(t => t.km).map(t => (

@@ -23,6 +23,7 @@
   </div>
 
   <div class="bar-actions">
+    <button class="sync-chip" id="syncChip" role="status" hidden></button>
     <a class="claude-chip" id="claudeChip" href="/connect" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2.1 2.1L11 6.2"/></svg><span id="claudeChipText"></span></a>
     <span class="job" id="job" role="status" hidden><span id="jobText"></span></span>
     <button class="btn" id="btnUpload" title="Add photos, PDF or ZIP files, or open a work file">Upload</button>
@@ -98,7 +99,7 @@
     <label class="up-drop" id="uploadDrop">
       <input class="sr-only" id="uploadFiles" type="file" multiple autofocus accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.pdf,.zip">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 32V10m-9 9 9-9 9 9M8 30v8h32v-8"/></svg>
-      <span class="up-words"><b>Drop files here</b> <span>Photos, PDF, ZIP or a work file. They stay in this browser, unless you send them in a package.</span></span>
+      <span class="up-words"><b>Drop files here</b> <span>Photos, PDF, ZIP or a work file. Only you see them, unless you send them in a package.</span></span>
       <span class="btn primary">Choose files</span>
     </label>
     <ul class="up-list" id="uploadList" hidden></ul>
@@ -195,7 +196,7 @@
       <label class="choice"><input type="radio" name="vis" value="public"> Public: anyone can see and download it</label>
     </fieldset>
     <label class="choice warn" id="hubConsentRow" hidden><input type="checkbox" id="hubConsent"> The writers agreed, or I have the right, to publish this handwriting. Other people may keep copies even if I delete it later.</label>
-    <label class="choice"><input type="checkbox" id="hubRemove" checked> After the push, remove these pages from this browser to free the space</label>
+    <label class="choice"><input type="checkbox" id="hubRemove" checked> After the push, remove these pages from Kraing to free the space</label>
     <p class="hint">New lines are added to the last Parquet file of the dataset. At 250 MB the next file begins. Full page photos and file names are not uploaded.</p>
     <div class="checked" id="hubChecked" role="status" hidden>
       <p><b id="hubCheckText"></b></p>

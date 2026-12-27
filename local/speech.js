@@ -1,5 +1,6 @@
 /** The recordings of this browser: the sound, the cuts and the text. People listen and write; there is no speech model. */
-import { changed, info, inside, natural, Problem, sha256 } from './db.js'
+import { changed, dropped, info, inside, natural, Problem, sha256 } from './db.js'
+import { fetchFile } from './sync.js'
 
 export const RATE = 16000, PEAKS = 200          // samples a second of a clip; waveform points a second
 export const TYPES = /\.(wav|mp3|m4a|aac|flac|ogg|oga|opus|webm|mp4)$/i
@@ -51,7 +52,22 @@ export const load = async (id) => {
   if (!r) throw new Problem('This recording is not in this browser', 404)
   return r
 }
-export const sound = async (id) => (await inside(['audio'], 'readonly', (s, get) => get(s.audio.get(id)))).blob
+export async function sound(id) {
+  const a = await inside(['audio'], 'readonly', (s, get) => get(s.audio.get(id)))
+  if (a) return a.blob
+  await load(id)
+  const blob = await fetchFile(id)                             // added in another browser: it comes when it is needed
+  await inside(['audio'], 'readwrite', async (s) => { s.audio.put({ id, blob }) })
+  return blob
+}
+/** A recording with its waveform, which is not kept online. */
+export async function loadWave(id) {
+  const r = await load(id)
+  if (r.peaks) return r
+  const peaks = peaksOf(await decode(await sound(id)))
+  await inside(['recordings'], 'readwrite', async (s, get) => { const now = await get(s.recordings.get(id)); if (now) s.recordings.put({ ...now, peaks }) })
+  return { ...r, peaks }
+}
 export const list = async () => (await inside(['recordings'], 'readonly', (s, get) => get(s.recordings.getAll()))).sort((a, b) => natural(a.name, b.name))
   .map((r) => ({ id: r.id, name: r.name, duration: r.duration, clips: clips(r).length, written: clips(r).filter((s) => s.text.trim()).length }))
 
@@ -83,7 +99,7 @@ export function save(id, segments) {
     return r.segments
   }).then((x) => { changed('speech'); return x })
 }
-export const remove = (id) => inside(['recordings', 'audio'], 'readwrite', async (s) => { s.recordings.delete(id); s.audio.delete(id) }).then(() => changed('speech'))
+export const remove = (id) => inside(['recordings', 'audio', 'info'], 'readwrite', async (s, get) => { dropped(s, 'rec', id, (await get(s.recordings.get(id)))?.sync); s.recordings.delete(id); s.audio.delete(id) }).then(() => changed('speech'))
 
 /** A clip as a WAV file: 16 kHz, 16 bits, mono. */
 export function wav(pcm, start, end) {
@@ -96,13 +112,13 @@ export function wav(pcm, start, end) {
 }
 export const safeName = (name, other) => name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}\p{M}_-]+/gu, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || other
 /** The clips are on Hugging Face now: a recording without other clips goes, in the others these clips are left out. done: { recording id: [clip ids] } */
-export const forget = (done) => inside(['recordings', 'audio'], 'readwrite', async (s, get) => {
+export const forget = (done) => inside(['recordings', 'audio', 'info'], 'readwrite', async (s, get) => {
   let gone = 0
   for (const [id, ids] of Object.entries(done)) {
     const r = await get(s.recordings.get(id))
     if (!r) continue
     r.segments = r.segments.map((x) => (ids.includes(x.id) ? { ...x, deleted: true } : x)); r.rev++; r.updated_at = new Date().toISOString()
-    if (clips(r).length) s.recordings.put(r); else { s.recordings.delete(id); s.audio.delete(id); gone++ }
+    if (clips(r).length) s.recordings.put(r); else { dropped(s, 'rec', id, r.sync); s.recordings.delete(id); s.audio.delete(id); gone++ }
   }
   return gone
 }).then((gone) => { changed('speech', true); return gone })

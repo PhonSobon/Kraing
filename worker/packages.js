@@ -7,7 +7,7 @@ import { log } from './activity.js'
 import { now, Refused } from './auth.js'
 import { KEEP, PART } from './parcel.js'
 
-const LARGEST = 500e6, ALL = 4e9                               // the free plan has room for 5 GB
+const LARGEST = 500e6, ALL = 4.7e9                               // the free plan has room for 5 GB
 const SENDERS = ['admin', 'manager']
 export const maySend = (user) => SENDERS.includes(user.role)
 const parcel = (env, id) => env.PARCEL.get(env.PARCEL.idFromName(id))
@@ -60,7 +60,7 @@ export async function begin(db, env, user, id, { size }) {
   const p = await find(db, user, id), states = p.sender && p.state === 'sending' ? ['sending'] : p.receiver ? ['working', 'returned'] : []
   if (!states.includes(p.state)) throw wrong()
   if (!Number.isInteger(size) || size < 1 || size > LARGEST) throw new Refused(413, 'A package can have at most 500 MB. Make smaller packages')
-  const { waits } = await db.prepare('SELECT coalesce(sum(bytes), 0) AS waits FROM packages WHERE id != ?').bind(id).first()
+  const { waits } = await db.prepare('SELECT coalesce(sum(bytes), 0) + (SELECT coalesce(sum(space), 0) FROM users) AS waits FROM packages WHERE id != ?').bind(id).first()
   if (waits + size > ALL) throw new Refused(507, 'Too many packages are waiting. Try again when the others have been received')
   await clear(env, id)
   await move(db, p, states, p.sender && p.state === 'sending' ? 'sending' : 'working', { bytes: size, parts: Math.ceil(size / PART) })

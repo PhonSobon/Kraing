@@ -1,6 +1,7 @@
 /** The handwriting pages of this browser: photos, lines and their status. The rules of the old server, kept as they were. */
 import { STATUSES } from './tool-list.js'
-import { changed, info, inside, natural, Problem, sha256 } from './db.js'
+import { changed, dropped, info, inside, natural, Problem, sha256 } from './db.js'
+import { fetchFile } from './sync.js'
 
 export const FOLDERS = ['math_science', 'not_handwriting']
 const MAX_LINES = 1000, MAX_TEXT = 5000, MAX_MARKS = 500, MAX_POINTS = 5000, MAX_BRUSH = 1000
@@ -42,7 +43,7 @@ export function cleanLines(raw, width, height) {
 
 // ---------- reading ----------
 /** A page as the screen gets it. */
-const shown = ({ hash, moved, added, ...page }) => ({ ...page, image: page.id })
+const shown = ({ hash, moved, added, sync, ...page }) => ({ ...page, image: page.id })
 const all = () => inside(['pages'], 'readonly', (s, get) => get(s.pages.getAll()))
 export const pages = async () => (await all()).filter((p) => !p.moved).sort((a, b) => natural(a.id, b.id))
 export const summary = async () => (await pages()).map((p) => ({ id: p.id, status: p.status }))
@@ -53,10 +54,15 @@ export async function load(id) {
   return shown(p)
 }
 export async function photo(id) {
-  const p = await inside(['photos'], 'readonly', (s, get) => get(s.photos.get(id)))
-  if (!p) throw gone()
-  return p.blob
+  const [p, page] = await inside(['photos', 'pages'], 'readonly', async (s, get) => [await get(s.photos.get(id)), await get(s.pages.get(id))])
+  if (p) return p.blob
+  if (!page) throw gone()
+  const blob = await fetchFile(page.hash)                      // added in another browser: it comes when it is needed
+  await inside(['photos', 'pages'], 'readwrite', async (s, get) => { if ((await get(s.pages.get(id)))?.hash === page.hash) s.photos.put({ id, blob }) })
+  return blob
 }
+/** All pages by the hash of the photo, which is the same in every browser. */
+export const byHash = async () => new Map((await all()).map((p) => [p.hash, p]))
 const plain = (text) => text.replaceAll('\u200b', '').toLowerCase().split(/\s+/).filter(Boolean).join(' ')
 export async function search(text) {
   const want = plain(text)
@@ -88,9 +94,9 @@ export const moveOut = async (id, folder) => {
 export const bringBack = async (id) => { await update(id, null, () => ({ moved: undefined })); return { id } }
 
 /** Removes pages [{ id, rev }] with their photos from this browser. A page that changed meanwhile stays. -> how many */
-export const forget = (list) => inside(['pages', 'photos'], 'readwrite', async (s, get) => {
+export const forget = (list) => inside(['pages', 'photos', 'info'], 'readwrite', async (s, get) => {
   let many = 0
-  for (const { id, rev } of list) { const p = await get(s.pages.get(id)); if (p?.rev === rev) { s.pages.delete(id); s.photos.delete(id); many++ } }
+  for (const { id, rev } of list) { const p = await get(s.pages.get(id)); if (p?.rev === rev) { dropped(s, 'page', p.hash, p.sync); s.pages.delete(id); s.photos.delete(id); many++ } }
   return many
 }).then((many) => { changed('pages', true); return many })
 

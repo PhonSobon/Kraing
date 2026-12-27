@@ -1,17 +1,19 @@
 /** Kraing on Cloudflare: sign-in, accounts, the activity log, and the door for a person's own Claude Code.
  *
- * Photos, recordings and texts stay in the browser, with two exceptions: when a person's own Claude Code opens a page, the
- * answer of the person's browser passes through (relay.js) and is not kept; and a package for another person waits here
- * (packages.js, parcel.js) until that person has received it. */
+ * The work of a person is in their browser and in their own Store (store.js), so that it is the same in every browser. Only
+ * that person can fetch it. A package for another person waits in a Parcel (packages.js) until it is received. What a
+ * person's Claude Code opens comes from the browser, passes through (relay.js) and is not kept. */
 import { INSTRUCTIONS, TOOLS, VERSIONS } from '../local/tool-list.js'
 import { entries, log, overview, REPORTED } from './activity.js'
 import * as auth from './auth.js'
 import * as connect from './connect.js'
 import * as packages from './packages.js'
 import { CLOSED } from './relay.js'
+import * as store from './store.js'
 
 export { Parcel } from './parcel.js'
 export { Relay } from './relay.js'
+export { Store } from './store.js'
 
 const { Refused } = auth
 const MAX_BODY = 2_000_000
@@ -33,7 +35,7 @@ const CSP = (scripts) => [`default-src 'self'`, `script-src 'self' 'wasm-unsafe-
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } })
 const profile = (u) => ({
   username: u.username, home: u.home ?? u.username, name: u.name, role: u.role, role_label: ROLES[u.role][0], active: !!u.active, must_change: !!u.must_change,
-  permissions: [...(u.role === 'admin' ? ['users.manage'] : []), ...(packages.maySend(u) ? ['packages.send'] : [])], created: u.created, last_login: u.last_login, last_seen: u.last_seen,
+  permissions: [...(u.role === 'admin' ? ['users.manage'] : []), ...(packages.maySend(u) ? ['packages.send'] : [])], space: u.space ?? 0, created: u.created, last_login: u.last_login, last_seen: u.last_seen,
 })
 const nameOf = (v) => (typeof v === 'string' ? v : '').trim().toLowerCase().slice(0, 32)
 const relay = (env, user) => env.RELAY.get(env.RELAY.idFromName(String(user.id)))
@@ -152,6 +154,7 @@ const ROUTES = [
     const u = await account(db, id)
     if (u.id === user.id) throw new Refused(400, 'You cannot delete yourself')
     await packages.forgetUser(db, env, u.id)
+    await store.clear(env, u)
     await db.prepare('DELETE FROM users WHERE id = ?').bind(u.id).run()
     await closePages(env, u)
     await log(db, request, user, 'user.delete', { detail: u.username })
@@ -175,6 +178,12 @@ const ROUTES = [
   ['POST', '/api/packages/:id/file', 'user', async ({ db, env, request, user, id }) => packages.begin(db, env, user, id, await object(request))],
   ['PUT', '/api/packages/:id/file/:n', 'user', ({ db, env, request, user, id, n }) => packages.put(db, env, user, request, id, n)],
   ['GET', '/api/packages/:id/file/:n', 'user', ({ db, env, user, id, n }) => packages.get(db, env, user, id, n)],
+
+  // the person's own work; there is no way to ask for the work of somebody else
+  ['GET', '/api/store', 'user', ({ env, user, url }) => store.since(env, user, url.searchParams)],
+  ['POST', '/api/store', 'user', async ({ db, env, request, user }) => store.save(db, env, user, await object(request))],
+  ['PUT', '/api/store/file/:id/:n', 'user', ({ db, env, request, user, id, n }) => store.putFile(db, env, user, request, id, n)],
+  ['GET', '/api/store/file/:id/:n', 'user', ({ env, user, id, n }) => store.getFile(env, user, id, n)],
 
   ['GET', '/api/connect', 'user', async ({ db, user }) => ({ connections: await connect.mine(db, user) })],
   ['GET', '/api/connect/request', 'user', async ({ db, url }) => {

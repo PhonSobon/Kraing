@@ -3,6 +3,7 @@ import { onChange, useAccount } from "../local/db.js";
 import { addFile, local, onStep, photoUrl, setUser, thumbUrl } from "../local/hand-api.js";
 import { warm } from "../local/cutter.js";
 import { onRelay, startRelay } from "../local/relay.js";
+import { onSync, startSync, syncNow } from "../local/sync.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("canvas"), ctx = canvas.getContext("2d");
@@ -126,7 +127,7 @@ function renderList() {
   }
   ol.replaceChildren(frag);
   $("listEmpty").hidden = list.length > 0;
-  $("listEmpty").textContent = $("search").value.trim() ? "No page matches this search." : items.length ? "No pages here." : "No pages in this browser. Click Upload to add photos, or to open your work file.";
+  $("listEmpty").textContent = $("search").value.trim() ? "No page matches this search." : items.length ? "No pages here." : "No pages yet. Click Upload to add photos, or to open your work file.";
   ol.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
 }
 
@@ -1337,6 +1338,10 @@ window.addEventListener("beforeunload", (e) => { if (isDirty() || uploading) { e
     await useAccount(user.home);
     startRelay();
     warm();
+    $("progressText").textContent = "Getting your pages…";
+    await startSync();
+    onSync(({ state, text, why }) => { const c = $("syncChip"); c.hidden = false; c.className = "sync-chip " + state; c.textContent = text; c.title = why || "Your work is the same in every browser where you sign in"; });
+    $("syncChip").onclick = () => syncNow();
     await loadList();
     // a link of the menu: ?show=reviewed shows only those pages, ?open=upload opens that window
     const link = new URLSearchParams(location.search), show = link.get("show"), start = MENU_LINK[link.get("open")];
