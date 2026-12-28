@@ -714,6 +714,19 @@ def test_plates(people, chrome, site):
     g.set_input_files("#plateFiles", [payload("1.jpg", good[0]), payload("more.zip", zipped({"a/2.jpg": good[1], "a/3.jpg": good[2], "a/labels.txt": b"x"})), payload("again.jpg", good[0]), payload("x.txt", b"x")])
     expect(g.locator(".plate-grid li")).to_have_count(3)
 
+    # drafts made outside of Kraing: only for photos that wait
+    code = hashlib.sha256(good[2]).hexdigest()[:32]
+    drafts = json.dumps({"photo": code, "plates": [{"bbox": [100, 150, 740, 550], "number": "2q.5038", "khmer": "កែប", "english": "Kep", "type": "civil"}]}) + "\n" + json.dumps({"photo": "0" * 32, "plates": []})
+    g.set_input_files("#plateFiles", [payload("drafts.jsonl", drafts.encode())])
+    expect(g.locator(".plate-tabs button", has_text="To review")).to_contain_text("1")
+    g.locator(".plate-tabs button", has_text="To review").click()
+    expect(g.locator(".plate-card")).to_contain_text("2Q-5038")
+    g.get_by_role("button", name="Remove 3.jpg").click()
+    g.locator("dialog[open]").get_by_role("button", name="Remove").click()
+    expect(g.locator(".plate-tabs button", has_text="To review")).to_contain_text("0")
+    g.set_input_files("#plateFiles", [payload("3.jpg", good[2])])
+    expect(g.locator(".plate-tabs button", has_text="Not started")).to_contain_text("3")
+
     # Claude reads
     g.get_by_role("button", name="Run Claude").click()
     box = g.locator("dialog[open]")

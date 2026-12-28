@@ -250,9 +250,20 @@ test('the work of an account is the same everywhere, and only its person gets it
   assert.deepEqual((await since(dara, 2, 'B')).items, [{ kind: 'page', key, ver: 3, data: null }])
   assert.equal((await dara('GET', `${S}/file/${key}/0`)).status, 404)
   assert.equal((await admin('GET', '/api/users')).json.users.find((u) => u.username === 'dara').space, 0)
+  // the space is a kept number: a save must not read all files again
+  const db = k.env.STORE.all.get('dara').db, used = () => db.prepare("SELECT value FROM sums WHERE name = 'used'").get().value, real = () => db.prepare('SELECT coalesce(sum(size), 0) AS s FROM files').get().s
+  for (const size of [10, 4]) await dara('PUT', `${S}/file/${key}/0`, new Uint8Array(size))
+  assert.deepEqual([used(), real()], [4, 4])
+  await save(dara, 'A', [page(3, 'again', 4)]); await save(dara, 'A', [], [{ kind: 'page', key, base: 4 }])
+  assert.deepEqual([used(), real()], [0, 0])
+  const asked = [], box = k.env.STORE.all.get('dara').parcel.storage.sql, exec = box.exec
+  box.exec = (q, ...a) => { asked.push(q); return exec(q, ...a) }
+  await save(dara, 'A', [{ kind: 'note', key: 'one', base: 0, size: null, data: { value: 1 } }])
+  box.exec = exec
+  assert.ok(asked.length && !asked.some((q) => /FROM files(?! WHERE key)/.test(q)), 'a save reads all files')
   const notes = Array.from({ length: 290 }, (_, n) => ({ kind: 'note', key: `n/${n}`, base: 0, size: null, data: { value: 'x'.repeat(4000) } }))
   await save(dara, 'A', notes)
-  let at = 3, got = 0
+  let at = 6, got = 0
   for (let more = true; more; ) { const r = await since(dara, at, 'B'); got += r.items.length; at = r.next; more = r.more }
   assert.equal(got, 290)
   k.sql("UPDATE users SET space = 4699999999 WHERE username = 'sok'")

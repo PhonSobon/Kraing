@@ -76,10 +76,34 @@ export const forget = (photos) => inside(['plates', 'platephotos', 'info'], 'rea
 }).then((many) => { changed('plates', true); return many })
 
 // ---------- adding ----------
-/** Adds photos and ZIP files of photos -> { added, same, problems }. The same photo is added once.
+/** A file of drafts, made by Claude outside of Kraing: one line {"photo": code, "plates": [{bbox, number, khmer, english, type, uncertain}]} for each photo.
+ * Only photos that nobody has started get their draft. -> how many */
+async function openDrafts(file) {
+  const drafts = new Map()
+  for (const [k, line] of (await file.text()).split('\n').entries()) {
+    if (!line.trim()) continue
+    let one
+    try { one = JSON.parse(line) } catch { throw new Problem(`line ${k + 1} is damaged`) }
+    if (typeof one?.photo !== 'string' || !Array.isArray(one.plates)) throw new Problem('this is not a file of plate drafts')
+    drafts.set(one.photo, one.plates)
+  }
+  let many = 0, bad = 0
+  await inside(['plates'], 'readwrite', async (s, get) => {
+    for (const p of await get(s.plates.getAll())) {
+      if (p.status !== 'todo' || !drafts.has(p.id)) continue
+      let found
+      try { found = cleanPlates(drafts.get(p.id), p.width, p.height).map((x) => ({ ...x, uncertain: x.uncertain || !x.number })) } catch { bad++; continue }
+      s.plates.put({ ...p, plates: found, status: found.length ? 'auto' : 'skipped', model: 'Claude Code', rev: p.rev + 1, updated_at: new Date().toISOString() }); many++
+    }
+  })
+  if (bad) console.warn(`${bad} drafts are not valid`)
+  if (!many) throw new Problem('no photo here waits for these drafts. Add the photos first')
+  return many
+}
+/** Adds photos and ZIP files of photos -> { added, same, drafts, problems }. The same photo is added once.
  * @param {File[]} files @param {(text: string) => void} step */
 export async function add(files, step = () => {}) {
-  const have = new Set((await all()).map((p) => p.id)), out = { added: 0, same: 0, problems: [] }
+  const have = new Set((await all()).map((p) => p.id)), out = { added: 0, same: 0, problems: [], drafts: 0 }
   let unpacked = 0
   const one = async (blob, name) => {
     if (out.added >= MAX_PHOTOS) throw new Problem(`only ${MAX_PHOTOS} photos can be added at once. Add the rest after this`)
@@ -95,6 +119,7 @@ export async function add(files, step = () => {}) {
   const tryOne = async (name, work) => { try { await work() } catch (e) { if (!(e instanceof Problem)) console.warn(e); out.problems.push(`${name}: ${e instanceof Problem ? e.message : 'cannot be opened'}`) } }
   for (const [k, f] of files.entries()) await tryOne(f.name, async () => {
     step(`Adding ${k + 1} of ${files.length}`)
+    if (/\.jsonl$/i.test(f.name)) { out.drafts += await openDrafts(f); return }
     if (!/\.zip$/i.test(f.name)) {
       if (!TYPES.test(f.name)) throw new Problem(/\.hei[cf]$/i.test(f.name) ? 'iPhone HEIC photos cannot be read. Save them as JPG first' : 'only images (JPG, PNG, WEBP, BMP) and ZIP can be added')
       return one(f, f.name)

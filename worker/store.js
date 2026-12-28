@@ -18,9 +18,14 @@ export class Store {
     sql.exec(`CREATE TABLE IF NOT EXISTS items (kind TEXT NOT NULL, key TEXT NOT NULL, ver INTEGER NOT NULL, author TEXT NOT NULL, data TEXT, PRIMARY KEY (kind, key))`)
     sql.exec('CREATE INDEX IF NOT EXISTS items_ver ON items (ver)')
     sql.exec('CREATE TABLE IF NOT EXISTS files (key TEXT NOT NULL, n INTEGER NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (key, n))')
+    sql.exec('CREATE TABLE IF NOT EXISTS sums (name TEXT PRIMARY KEY, value INTEGER NOT NULL)')
     if (what === 'file' && request.method === 'PUT') {
       const data = await request.arrayBuffer()
-      sql.exec('INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?)', key, Number(n), data.byteLength, Date.now(), data)
+      this.storage.transactionSync(() => {
+        const old = rows('SELECT size FROM files WHERE key = ? AND n = ?', key, Number(n))[0]?.size ?? 0
+        this.used(rows, data.byteLength - old)
+        sql.exec('INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?)', key, Number(n), data.byteLength, Date.now(), data)
+      })
       return new Response()
     }
     if (what === 'file') {
@@ -32,6 +37,21 @@ export class Store {
     return Response.json(this.storage.transactionSync(() => this.take(rows, data)))
   }
 
+  /** How many bytes the files have; `more` is added first. Kept as a number: Cloudflare counts every row that is read, and
+   * counting thousands of files at every save used up the free amount of a day. */
+  used(rows, more = 0) {
+    let now = rows("SELECT value FROM sums WHERE name = 'used'")[0]?.value
+    if (now === undefined) { now = rows('SELECT coalesce(sum(size), 0) AS s FROM files')[0].s; rows("INSERT INTO sums VALUES ('used', ?)", now) }
+    if (more) rows("UPDATE sums SET value = ? WHERE name = 'used'", now + more)
+    return now + more
+  }
+  /** Once a day: files whose page never came, because the browser was closed in between. */
+  tidy(rows) {
+    if (Date.now() - (rows("SELECT value FROM sums WHERE name = 'tidy'")[0]?.value ?? 0) < DAY) return
+    rows("DELETE FROM files WHERE at < ? AND key NOT IN (SELECT key FROM items WHERE data IS NOT NULL AND kind != 'note')", Date.now() - DAY)
+    rows("DELETE FROM sums WHERE name = 'used'")                       // counted again
+    rows("INSERT OR REPLACE INTO sums VALUES ('tidy', ?)", Date.now())
+  }
   /** Changes after `since`, about 1 MB at a time. Of what this browser sent itself, only the number. */
   since(rows, since, me) {
     const list = rows('SELECT kind, key, ver, author, length(data) AS size FROM items WHERE ver > ? ORDER BY ver LIMIT 300', since), items = []
@@ -52,7 +72,7 @@ export class Store {
       const old = now(kind, key)
       if (!old || old.gone || old.ver !== base) continue                // changed somewhere else meanwhile: it stays
       rows('UPDATE items SET data = NULL, ver = ?, author = ? WHERE kind = ? AND key = ?', ++ver, me, kind, key)
-      if (kind !== 'note') rows('DELETE FROM files WHERE key = ?', key)
+      if (kind !== 'note') { this.used(rows, -rows('SELECT coalesce(sum(size), 0) AS s FROM files WHERE key = ?', key)[0].s); rows('DELETE FROM files WHERE key = ?', key) }
     }
     const answers = items.map(({ kind, key, base, data, size }) => {
       const old = now(kind, key)
@@ -61,9 +81,8 @@ export class Store {
       rows('INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?)', kind, key, ++ver, me, JSON.stringify(data))
       return { ver }
     })
-    // files whose page never came: the browser was closed in between
-    rows("DELETE FROM files WHERE at < ? AND key NOT IN (SELECT key FROM items WHERE data IS NOT NULL AND kind != 'note')", Date.now() - DAY)
-    return { answers, used: rows('SELECT coalesce(sum(size), 0) AS s FROM files')[0].s }
+    this.tidy(rows)
+    return { answers, used: this.used(rows) }
   }
 }
 

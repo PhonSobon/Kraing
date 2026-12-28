@@ -62,7 +62,7 @@ function Grid({ all, show, asked, go, reload }: { all: Photo[]; show: Tab; asked
     setBusy("Adding…");
     try {
       const r = await plates.add(files, setBusy);
-      if (r.added || r.same) notify([r.added && `${count(r.added, "photo")} added`, r.same && `${r.same} already there`].filter(Boolean).join(", "), "success");
+      if (r.added || r.same || r.drafts) notify([r.added && `${count(r.added, "photo")} added`, r.same && `${r.same} already there`, r.drafts && `${count(r.drafts, "photo")} read by Claude`].filter(Boolean).join(", "), "success");
       (r.problems as string[]).slice(0, 5).forEach(p => notify(p, "error"));
       if (r.problems.length > 5) notify(`${r.problems.length - 5} more files could not be added`, "error");
     } catch (e: any) { notify(e.message, "error"); }
@@ -88,7 +88,7 @@ function Grid({ all, show, asked, go, reload }: { all: Photo[]; show: Tab; asked
         <b>{busy || "Drop photos of plates here, or click to choose"}</b>
         <small>JPG, PNG, WEBP, BMP, or a ZIP of photos. Only you see them.</small>
       </button>
-      <input ref={pick} id="plateFiles" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/bmp,.zip" onChange={e => { add([...(e.target.files || [])]); e.target.value = ""; }} />
+      <input ref={pick} id="plateFiles" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/bmp,.zip,.jsonl" onChange={e => { add([...(e.target.files || [])]); e.target.value = ""; }} />
       {!!all.length && <>
         <div className="plate-tabs" role="group" aria-label="Photos to show">
           {TABS.map(([s, label]) => <button key={s} type="button" className={`sec${s === "red" && many(s) ? " plate-red" : ""}`} aria-pressed={s === show} onClick={() => go({ show: s })}>{label} <span className="count">{many(s).toLocaleString("en-US")}</span></button>)}
