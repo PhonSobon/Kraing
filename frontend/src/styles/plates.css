@@ -1,5 +1,6 @@
 /* License plates: the photos, and one photo with its text */
 .plate-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.plate-tabs select { margin-left:auto; max-width:100%; }
 .plate-tabs [aria-pressed=true] { border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
 .plate-grid { list-style:none; display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:14px; margin:0 0 16px; padding:0; }
 .plate-grid li { position:relative; min-width:0; }
@@ -26,6 +27,7 @@
 .plate-box i { position:absolute; left:0; top:0; padding:0 6px; background:#10352b; color:#fff; font-size:13px; font-style:normal; }
 .plate-side fieldset { margin:0 0 14px; padding:10px 14px; border:1px solid var(--border); border-radius:10px; background:var(--card); }
 .plate-side fieldset.on { border-color:var(--primary); }
+.plate-side .fld select { width:100%; }
 .plate-side .fld input { width:100%; font-size:17px; }
 .plate-side .fld { margin-bottom:12px; }
 .plate-side .fld input.plate-number { font-size:24px; font-weight:600; letter-spacing:.04em; height:auto; }

@@ -63,6 +63,8 @@ Claude cannot listen to sound, so in Speech people write the text. More help: [d
 2. Under **To review**, open a photo. Correct the text; drag on the photo to draw the box again. **Ctrl+Enter** marks it as reviewed and opens the next one.
 3. The dot or line in a number is always written `-`, for example `2A-8268`. **Check** (yellow) means that Claude was not sure. **Cannot read** (red) means that you must write the number.
 
+Kraing knows the kinds of plates in Cambodia: province, personalised (កម្ពុជា), police, military (RCAF), state (រដ្ឋ), election committee (NEC), embassy (CD, CMD), United Nations (ONU), international organisation (OI), NGO (ONG), right-hand drive, royal and old plates. It finds the kind from the words; you can change it, and show only one kind.
+
 Packages and work files are not there for license plates yet.
 
 ### Work as annotator and reviewer
@@ -83,7 +85,7 @@ If both have the same page of a work file, the version that was changed last sta
 | From | Files |
 |---|---|
 | Handwriting, **Export** | `lines/images/*.png` with `lines/labels.jsonl`, `pages.jsonl`, `paddle_det/Label.txt` |
-| License plates, **Export** | `images/*.jpg` (each plate), `photos/` and `metadata.jsonl` with `text`, `number`, `khmer`, `english` and the box |
+| License plates, **Export** | `images/*.jpg` (each plate), `photos/` and `metadata.jsonl` with `text`, `type`, `number`, `khmer`, `english` and the box |
 | Speech, **Export** | `<recording>/wavs/*.wav` (16 kHz, mono) and `<recording>/metadata.json` |
 | **Push to Hugging Face** | Adds your finished work to the dataset you name: `data/train-00000.parquet` until it has 250 MB, then `train-00001.parquet`, and so on. Then removes it from Kraing, to free the space |
 

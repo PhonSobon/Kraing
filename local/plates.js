@@ -3,6 +3,7 @@
 import { changed, dropped, info, inside, natural, plural, Problem, report, sha256, today } from './db.js'
 import { splitOf } from './md5.js'
 import { jpeg, upright } from './photo.js'
+import { textOf, TYPES as KINDS, typeOf } from './plate-types.js'
 import { fetchFile } from './sync.js'
 import { readZip, ZipWriter } from './zip.js'
 
@@ -11,8 +12,7 @@ export const TYPES = /\.(jpe?g|png|webp|bmp)$/i
 const MAX_PLATES = 50, MAX_TEXT = 100, MAX_PHOTOS = 5000, MAX_UNPACKED = 6e9
 const gone = () => new Problem('This photo is not in this browser', 404)
 
-/** What a plate says, from top to bottom. */
-export const textOf = (p) => [p.khmer, p.number, p.english].filter(Boolean).join('\n')
+export { textOf }
 const words = (v, what) => {
   if (v !== undefined && v !== null && typeof v !== 'string') throw new Problem(`${what} must be text`)
   const text = (v ?? '').replace(/[\s\u200b]+/g, ' ').trim()
@@ -29,7 +29,7 @@ export function cleanPlates(raw, width, height) {
     if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isFinite)) throw bad
     const side = (i, max) => [b[i], b[i + 2]].map((v) => Math.min(Math.max(Math.round(v), 0), max)).sort((x, y) => x - y), [x1, x2] = side(0, width), [y1, y2] = side(1, height)
     if (x2 - x1 < 4 || y2 - y1 < 4) throw bad
-    return { bbox: [x1, y1, x2, y2], number: cleanNumber(p.number), khmer: words(p.khmer, 'the Khmer text'), english: words(p.english, 'the English text').toUpperCase(), uncertain: p.uncertain === true }
+    return { bbox: [x1, y1, x2, y2], number: cleanNumber(p.number), khmer: words(p.khmer, 'the Khmer text'), english: words(p.english, 'the English text').toUpperCase(), uncertain: p.uncertain === true, ...(Object.hasOwn(KINDS, p.type ?? '') && { type: p.type }) }
   })
 }
 
@@ -138,7 +138,7 @@ export async function exportZip(progress = () => {}) {
     if (!n) await zip.add(`photos/${p.file = fileName(p, used)}`, await photo(p.id))
     const file_name = `images/${p.file.replace(/\.\w+$/, '')}_p${n + 1}.jpg`
     await zip.add(file_name, bytes)
-    rows.push({ file_name, text: textOf(plate), number: plate.number, khmer: plate.khmer, english: plate.english, uncertain: plate.uncertain, photo: `photos/${p.file}`, bbox: plate.bbox, width: p.width, height: p.height, split: splitOf(p.id) })
+    rows.push({ file_name, text: textOf(plate), type: typeOf(plate), number: plate.number, khmer: plate.khmer, english: plate.english, uncertain: plate.uncertain, photo: `photos/${p.file}`, bbox: plate.bbox, width: p.width, height: p.height, split: splitOf(p.id) })
   }, progress)
   await zip.add('metadata.jsonl', rows.map((r) => JSON.stringify(r) + '\n').join(''))
   report('plate.export', rows.length)
@@ -151,20 +151,20 @@ function fileName(p, used) {
   used.add(base.toLowerCase())
   return base + ext
 }
-const COLUMNS = ['text', 'number', 'khmer', 'english', 'photo']
+const COLUMNS = ['text', 'type', 'number', 'khmer', 'english', 'photo']
 /** Adds every reviewed plate to a dataset on Hugging Face, and removes the photos here afterwards.
  * @param {string} repo @param {{isPrivate: boolean, confirmed: boolean, keep: boolean}} how @param {(text: string) => void} step */
 export async function push(repo, { isPrivate, confirmed, keep }, step = () => {}) {
   const hub = await import('./hub.js'), dataset = await hub.Dataset.open(repo, 'image', COLUMNS, 'plate'), b = new hub.Builder(dataset), done = [], todo = []
   let before = 0
   for (const p of await ready()) {
-    p.digest = (await sha256(JSON.stringify(p.plates.map((x) => [x.bbox, x.number, x.khmer, x.english])))).slice(0, 8)
+    p.digest = (await sha256(JSON.stringify(p.plates.map((x) => [x.bbox, x.number, x.khmer, x.english, typeOf(x)])))).slice(0, 8)
     const is = dataset.has(p.id, p.digest)
     if (is === 'changed') { before++; continue }
     if (is === 'new') todo.push(p)
     done.push({ id: p.id, rev: p.rev })
   }
-  await eachPlate(todo, (p, plate, n, bytes) => b.add({ group: p.id, digest: p.digest, bytes, path: `${p.id}_${n + 1}.jpg`, text: textOf(plate), number: plate.number, khmer: plate.khmer, english: plate.english, photo: p.id }), step)
+  await eachPlate(todo, (p, plate, n, bytes) => b.add({ group: p.id, digest: p.digest, bytes, path: `${p.id}_${n + 1}.jpg`, text: textOf(plate), type: typeOf(plate), number: plate.number, khmer: plate.khmer, english: plate.english, photo: p.id }), step)
   step('Sending to Hugging Face…')
   const answer = await hub.push(await b.finish(), { isPrivate, confirmed })
   await info.set('hub-plates', dataset.name)

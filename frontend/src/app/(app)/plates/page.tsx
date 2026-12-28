@@ -10,21 +10,24 @@ import { PlateExport, PlatePush, RunClaude } from "@/components/PlateOut";
 import { useCrumbs, useSession } from "@/components/session";
 import { count } from "@/lib/format";
 import { onChange, report } from "../../../../../local/db.js";
+import { guess, typeName, typeOf, TYPES } from "../../../../../local/plate-types.js";
 import * as plates from "../../../../../local/plates.js";
 
 type Status = "todo" | "auto" | "reviewed" | "skipped";
-interface Plate { bbox: number[]; number: string; khmer: string; english: string; uncertain: boolean }
+interface Plate { bbox: number[]; number: string; khmer: string; english: string; uncertain: boolean; type?: string }
 interface Photo { id: string; name: string; width: number; height: number; status: Status; plates: Plate[]; rev: number }
 type Tab = Status | "red";
 const TABS: [Tab, string][] = [["auto", "To review"], ["red", "Cannot read"], ["todo", "Not started"], ["reviewed", "Reviewed"], ["skipped", "No plate"]];
+const KINDS = Object.entries(TYPES) as [string, { name: string; km: string }][];
 const PER = 24;
 /** Claude found a plate but could not read its number: shown in red until a person has checked it. */
 const isRed = (p: Photo) => p.status === "auto" && p.plates.some(x => !x.number.trim());
 const inTab = (p: Photo, t: Tab) => t === "red" ? isRed(p) : p.status === t;
-const PROVINCES: [string, string][] = [["ភ្នំពេញ", "PHNOM PENH"], ["បន្ទាយមានជ័យ", "BANTEAY MEANCHEY"], ["បាត់ដំបង", "BATTAMBANG"], ["កំពង់ចាម", "KAMPONG CHAM"], ["កំពង់ឆ្នាំង", "KAMPONG CHHNANG"],
+const WORDS: [string, string][] = [["ភ្នំពេញ", "PHNOM PENH"], ["បន្ទាយមានជ័យ", "BANTEAY MEANCHEY"], ["បាត់ដំបង", "BATTAMBANG"], ["កំពង់ចាម", "KAMPONG CHAM"], ["កំពង់ឆ្នាំង", "KAMPONG CHHNANG"],
   ["កំពង់ស្ពឺ", "KAMPONG SPEU"], ["កំពង់ធំ", "KAMPONG THOM"], ["កំពត", "KAMPOT"], ["កណ្ដាល", "KANDAL"], ["កែប", "KEP"], ["កោះកុង", "KOH KONG"], ["ក្រចេះ", "KRATIE"], ["មណ្ឌលគិរី", "MONDULKIRI"],
   ["ឧត្ដរមានជ័យ", "ODDAR MEANCHEY"], ["ប៉ៃលិន", "PAILIN"], ["ព្រះសីហនុ", "PREAH SIHANOUK"], ["ព្រះវិហារ", "PREAH VIHEAR"], ["ព្រៃវែង", "PREY VENG"], ["ពោធិ៍សាត់", "PURSAT"], ["រតនគិរី", "RATANAKIRI"],
-  ["សៀមរាប", "SIEM REAP"], ["ស្ទឹងត្រែង", "STUNG TRENG"], ["ស្វាយរៀង", "SVAY RIENG"], ["តាកែវ", "TAKEO"], ["ត្បូងឃ្មុំ", "TBOUNG KHMUM"], ["កម្ពុជា", "CAMBODIA"]];
+  ["សៀមរាប", "SIEM REAP"], ["ស្ទឹងត្រែង", "STUNG TRENG"], ["ស្វាយរៀង", "SVAY RIENG"], ["តាកែវ", "TAKEO"], ["ត្បូងឃ្មុំ", "TBOUNG KHMUM"], ["កម្ពុជា", "CAMBODIA"],
+  ["នគរបាល", "POLICE"], ["ខេមរភូមិន្ទ", "RCAF"], ["រដ្ឋ", "STATE"], ["គជប", "NEC"], ["ចង្កូតស្ដាំ", ""]];
 
 export default function PlatesPage() { return <Suspense><Plates /></Suspense>; }
 
@@ -46,10 +49,12 @@ function Plates() {
 function Grid({ all, show, asked, go, reload }: { all: Photo[]; show: Tab; asked: string; go: (to: { id?: string; show?: Tab; open?: string }) => void; reload: () => void }) {
   useCrumbs([["License plates", "/tools/plates"], ["Photos"]]);
   const { notify, askConfirm } = useNotify();
-  const [busy, setBusy] = useState(""), [over, setOver] = useState(false), [page, setPage] = useState(1);
+  const [busy, setBusy] = useState(""), [over, setOver] = useState(false), [page, setPage] = useState(1), [kind, setKind] = useState("");
   const pick = useRef<HTMLInputElement>(null);
-  useEffect(() => setPage(1), [show]);
-  const list = all.filter(p => inTab(p, show)), pages = Math.max(1, Math.ceil(list.length / PER)), at = Math.min(page, pages);
+  useEffect(() => setPage(1), [show, kind]);
+  const inShow = all.filter(p => inTab(p, show)), ofKind = (p: Photo, k: string) => p.plates.some(x => (typeOf(x) || "unknown") === k);
+  const kinds = ([...KINDS.map(([k, t]) => [k, t.name]), ["unknown", "Not known"]] as [string, string][]).map(([k, name]) => ({ k, name, n: inShow.filter(p => ofKind(p, k)).length })).filter(x => x.n || x.k === kind);
+  const list = kind ? inShow.filter(p => ofKind(p, kind)) : inShow, pages = Math.max(1, Math.ceil(list.length / PER)), at = Math.min(page, pages);
   const many = (t: Tab) => all.filter(p => inTab(p, t)).length, done = all.filter(p => p.status === "reviewed").reduce((n, p) => n + p.plates.length, 0);
 
   const add = async (files: File[]) => {
@@ -87,12 +92,14 @@ function Grid({ all, show, asked, go, reload }: { all: Photo[]; show: Tab; asked
       {!!all.length && <>
         <div className="plate-tabs" role="group" aria-label="Photos to show">
           {TABS.map(([s, label]) => <button key={s} type="button" className={`sec${s === "red" && many(s) ? " plate-red" : ""}`} aria-pressed={s === show} onClick={() => go({ show: s })}>{label} <span className="count">{many(s).toLocaleString("en-US")}</span></button>)}
+          {(kinds.length > 1 || kind) && <select aria-label="Kind of plate" value={kind} onChange={e => setKind(e.target.value)}><option value="">All kinds</option>{kinds.map(x => <option key={x.k} value={x.k}>{x.name} ({x.n.toLocaleString("en-US")})</option>)}</select>}
         </div>
         {!list.length && <p className="muted">{show === "auto" ? many("todo") ? "Nothing to review yet. Click Run Claude, and your Claude Code reads the new photos." : "Everything is reviewed." : show === "red" ? "Claude could read the number of every plate." : "No photos here."}</p>}
         <ul className="plate-grid">
           {list.slice((at - 1) * PER, at * PER).map(p => <li key={p.id}>
             <button type="button" className={`plate-card${isRed(p) ? " plate-red" : ""}`} onClick={() => go({ id: p.id })}><Thumb id={p.id} /><b>{p.plates.map(x => x.number || "?").join(", ") || p.name}</b>
               <small lang={p.plates.length ? "km" : undefined}>{p.plates.map(x => x.khmer).filter(Boolean).join(", ") || "\u00a0"}</small>
+              {!!p.plates.length && <small>{[...new Set(p.plates.map(typeName))].filter(Boolean).join(", ") || "Kind not known"}</small>}
               {isRed(p) ? <span className="plate-check plate-no">Cannot read</span> : p.status !== "reviewed" && p.plates.some(x => x.uncertain) && <span className="plate-check">Check</span>}</button>
             <button type="button" className="icon" aria-label={`Remove ${p.name}`} title="Remove" onClick={() => remove(p)}><Icon name="trash" /></button></li>)}
         </ul>
@@ -225,6 +232,8 @@ function Editor({ id, list, onOpen, onSaved }: { id: string; list: Photo[]; onOp
             <label className="fld"><span>Khmer text</span><input lang="km" list="plateKhmer" maxLength={100} spellCheck={false} autoComplete="off" value={x.khmer} onChange={e => change(k, { khmer: e.target.value })} /></label>
             <label className="fld"><span>Number</span><input className="plate-number" maxLength={100} spellCheck={false} autoComplete="off" value={x.number} onChange={e => change(k, { number: e.target.value.toUpperCase() })} /></label>
             <label className="fld"><span>English text</span><input list="plateEnglish" maxLength={100} spellCheck={false} autoComplete="off" value={x.english} onChange={e => change(k, { english: e.target.value.toUpperCase() })} /></label>
+            <label className="fld"><span>Kind of plate</span><select value={x.type || ""} onChange={e => change(k, { type: e.target.value || undefined })}>
+              <option value="">{`By its words: ${TYPES[guess(x) as keyof typeof TYPES]?.name ?? "not known"}`}</option>{KINDS.map(([id, t]) => <option key={id} value={id}>{t.name}, {t.km}</option>)}</select></label>
             <div className="plate-row"><label className="pick"><input type="checkbox" checked={x.uncertain} onChange={e => change(k, { uncertain: e.target.checked })} /> Hard to read</label>
               <button type="button" className="icon" aria-label={`Remove plate ${k + 1}`} title="Remove this plate" onClick={() => { edit(photo.plates.filter((_, i) => i !== k)); setSel(0); }}><Icon name="trash" /></button></div>
           </fieldset>)}
@@ -236,8 +245,8 @@ function Editor({ id, list, onOpen, onSaved }: { id: string; list: Photo[]; onOp
           <p className="muted">Write what is on the plate, and use - for the dot. Drag on the photo to draw the box again. Ctrl+Enter: reviewed, next.</p>
         </div>
       </div>
-      <datalist id="plateKhmer">{PROVINCES.map(([k]) => <option key={k} value={k} />)}</datalist>
-      <datalist id="plateEnglish">{PROVINCES.map(([, e]) => <option key={e} value={e} />)}</datalist>
+      <datalist id="plateKhmer">{WORDS.map(([k]) => <option key={k} value={k} />)}</datalist>
+      <datalist id="plateEnglish">{WORDS.filter(([, e]) => e).map(([, e]) => <option key={e} value={e} />)}</datalist>
     </section>
   );
 }

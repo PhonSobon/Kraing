@@ -734,7 +734,7 @@ def test_plates(people, chrome, site):
     assert Image.open(io.BytesIO(ask("zoom_plate", photo=first["photo"], box=where)[2][0])).width > 900
     done = ask("save_plates", photos=[
         {"photo": first["photo"], "rev": first["rev"], "plates": [{"box": where, "number": "2a·8268", "khmer": "ភ្នំពេញ", "english": "Phnom Penh"}]},
-        {"photo": r[1]["photo"], "rev": r[1]["rev"], "plates": [{"box": where, "number": "1I-8936", "khmer": "កំពត", "english": "KAMPOT", "uncertain": True}]},
+        {"photo": r[1]["photo"], "rev": r[1]["rev"], "plates": [{"box": where, "number": "1I-8936", "khmer": "កំពត", "english": "KAMPOT", "type": "civil", "uncertain": True}]},
         {"photo": third[1]["photo"], "rev": 99, "plates": []}])[1]
     assert done["saved"] == 2 and "changed" in done["not_saved"][0]["problem"]
     expect(box).to_contain_text("2 of 3 photos read")
@@ -748,8 +748,11 @@ def test_plates(people, chrome, site):
 
     # a plate Claude cannot read is red
     blind = ask("open_plates", photo=third[1]["photo"])[1]
-    assert not ask("save_plates", photos=[{"photo": blind["photo"], "rev": blind["rev"], "plates": [{"box": where, "number": "", "khmer": "", "english": ""}]}])[3]
+    assert not ask("save_plates", photos=[{"photo": blind["photo"], "rev": blind["rev"], "plates": [{"box": where, "number": "", "khmer": "", "english": "", "type": "police"}]}])[3]
     expect(g.locator(".plate-card.plate-red")).to_have_count(1)
+    g.get_by_label("Kind of plate").select_option("police")
+    expect(g.locator(".plate-grid li")).to_have_count(1)
+    g.get_by_label("Kind of plate").select_option("")
     g.locator(".plate-tabs button", has_text="Cannot read").click()
     expect(g.locator(".plate-grid li")).to_have_count(1)
     if os.environ.get("SHOT"):
@@ -757,6 +760,7 @@ def test_plates(people, chrome, site):
     g.locator(".plate-card").click()
     expect(g.locator(".plate-say")).to_be_visible()
     expect(g.locator("#plateReviewed")).to_be_disabled()
+    expect(g.get_by_label("Kind of plate")).to_have_value("police")
     g.get_by_role("button", name="No plate").click()
     g.locator(".plate-tabs button", has_text="To review").click()
     expect(g.locator(".plate-grid li")).to_have_count(2)
@@ -793,7 +797,7 @@ def test_plates(people, chrome, site):
     a.go("/plates?open=export")
     z = download(g, lambda: g.locator("dialog[open]").get_by_role("button", name="Export").click())
     rows = [json.loads(x) for x in z.read("metadata.jsonl").decode().splitlines()]
-    assert [r["number"] for r in rows] == ["2A-8268", "1L-8936"] and rows[0]["text"] == "ភ្នំពេញ\n2A-8268\nPHNOM PENH" and rows[0]["bbox"] == where
+    assert [r["number"] for r in rows] == ["2A-8268", "1L-8936"] and rows[0]["text"] == "ភ្នំពេញ\n2A-8268\nPHNOM PENH" and rows[0]["bbox"] == where and rows[0]["type"] == "civil"
     assert Image.open(io.BytesIO(z.read(rows[0]["file_name"]))).size == (640, 400)
     assert all(abs(x - y) <= 3 for x, y in zip(rows[1]["bbox"], [100, 150, 600, 500])) and z.read(rows[0]["photo"]) == good[0]
 

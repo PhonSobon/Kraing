@@ -193,8 +193,9 @@ To test a model on photos it never saw, split by the column \`photo\`, not by pl
 |---|---|---|
 | \`image\` | image | one plate, cut out of a photo |
 | \`text\` | string | everything on the plate, one line for each line |
+| \`type\` | string | the kind of plate: civil (a province), special (personalised), police, military, state, nec, diplomatic, un, international, ngo, right_hand, royal, old, other |
 | \`number\` | string | the plate number, for example 2A-8268. The dot or line is written - |
-| \`khmer\` | string | the Khmer words, mostly the province |
+| \`khmer\` | string | the Khmer words, mostly the province, with the code beside them |
 | \`english\` | string | the words in Latin letters |
 | \`photo\` | string | code of the photo the plate came from |
 

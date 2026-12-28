@@ -1,3 +1,4 @@
+import { TYPES } from './plate-types.js'
 /** What a person's own AI may do in Kraing. The Worker tells the app this list; the browser does the work (tools.js).
  * An app can read pages and save drafts. It can never mark a page as reviewed, delete, export or push: people do that. */
 export const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26']
@@ -27,7 +28,22 @@ const RULES = `Transcription rules:
 vertical centre sits on the middle of that line's main consonants. Boxes of neighbouring lines may overlap a little.`
 
 const PLATE_RULES = `Rules for plates:
-- A Cambodian plate mostly has three texts: Khmer words on top (the province, or words such as កម្ពុជា), the number, and Latin words below.
+- A Cambodian plate mostly has three texts: Khmer words on top, the number, and Latin words below.
+- Kinds of plates (type), and where their texts go:
+  civil: a province, e.g. khmer ភ្នំពេញ, number 2A-8268, english PHNOM PENH. The first digit is the vehicle class; colours differ.
+  special: personalised, khmer កម្ពុជា, english CAMBODIA, the number is any word or digits, e.g. STAR-88. Keep a space the plate has.
+  police: red on white, khmer នគរបាល, number 2-3304, english POLICE.
+  military: blue and red, khmer ខេមរភូមិន្ទ 02 with its small code, number 2-1934, english RCAF. Older ones: khmer ខ.ម, number 0808. A star is not text.
+  state: white on blue, khmer រដ្ឋ 25 with its code, number 3-0213, english STATE.
+  nec: green on white, khmer គជប 05 with its code, number 3-0012, english NEC.
+  diplomatic: yellow, english CD 83 (the top line), number 690 or 2-001; on one line all of it is the number: CD14-741, CMD01-1.
+  un: white on blue, english ONU 01, number 2-001; on one line the number is ONU01-1.
+  international: white on blue, english OI, number 2-0001, 2876 or T11. This is the letter O and the letter I, not 01.
+  ngo: white on light blue, english ONG 200 or NGO 011, number 2-849.
+  right_hand: yellow on red, khmer ចង្កូតស្ដាំ, number KCH-6608, mostly no english.
+  royal: yellow on blue, khmer រវ, number of three digits. old: khmer ភព 1 below, number គ1025.
+- type: always send it. If the words are cut off, take it from the colours, e.g. red letters on white is police. Use other if you do not know.
+- Khmer digits stay Khmer digits.
 - number: the large letters and digits, for example 2A-8268, 1AG-7479 or VIP-8888. Write the dot or line between them as "-".
 - khmer: the Khmer words exactly as they stand on the plate, also when shortened, for example ប.មានជ័យ. english: the Latin words as they stand, for example PHNOM PENH.
 - Leave a text empty if the plate does not have it or it is cut off. Never fill in what you cannot see, and never take the province from the number.
@@ -70,7 +86,7 @@ export const TOOLS = [
     photos: { type: 'array', minItems: 1, maxItems: MAX_PLATES, items: { type: 'object', required: ['photo', 'rev', 'plates'], additionalProperties: false, properties: {
       photo, rev: { type: 'integer', description: 'The rev that open_plates gave' },
       plates: { type: 'array', items: { type: 'object', required: ['box', 'number', 'khmer', 'english'], additionalProperties: false, properties: {
-        box, number: { type: 'string' }, khmer: { type: 'string' }, english: { type: 'string' }, uncertain: { type: 'boolean', description: 'true if a part is hard to read' } } } },
+        box, number: { type: 'string' }, khmer: { type: 'string' }, english: { type: 'string' }, type: { type: 'string', enum: Object.keys(TYPES), description: 'The kind of plate' }, uncertain: { type: 'boolean', description: 'true if a part is hard to read' } } } },
       replace: { type: 'boolean', description: 'true only if the person asked to read this photo again' } } } },
   }, ['photos'], false),
   tool('list_recordings', 'List recordings', 'Use this to see the recordings in Speech, with the number of clips and how many have text.', {}),

@@ -2,6 +2,7 @@
 import { changed, inside, Problem } from './db.js'
 import * as pages from './pages.js'
 import { base64, jpeg, resizedSize, scaleBox, STANDARD, upright } from './photo.js'
+import { guess } from './plate-types.js'
 import * as plates from './plates.js'
 import * as speech from './speech.js'
 import { MAX_LIST, MAX_PLATES, STATUSES } from './tool-list.js'
@@ -84,7 +85,7 @@ const run = {
           if (p.plates.length && one.replace !== true) throw new Problem('This photo has plates already. Send replace: true only if the person asked to read it again.')
           const size = [p.width, p.height], seen = resizedSize(...size)
           const found = plates.cleanPlates(one.plates.map((x) => ({ ...x, bbox: scaleBox(checkBox(x?.box), seen, size) })), ...size)
-          for (const x of found) if (!x.number) x.uncertain = true                       // shown in red: a person writes it
+          for (const x of found) { if (!x.number) x.uncertain = true; if (x.type === guess(x)) delete x.type }                       // shown in red: a person writes it
           if (!found.length && p.plates.length) throw new Problem('The photo keeps the plates it has: you sent none.')
           return { plates: found, status: found.length ? 'auto' : 'skipped', model: app, reviewed_by: undefined }
         })

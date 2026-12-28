@@ -7,6 +7,7 @@ import { md5, splitOf } from '../local/md5.js'
 import { keyOf } from '../local/password.js'
 import { cleanLines } from '../local/pages.js'
 import { cleanNumber, cleanPlates, textOf } from '../local/plates.js'
+import { guess, textOf as textOfPlate, typeOf, TYPES as KINDS } from '../local/plate-types.js'
 import { resizedSize, scaleBox } from '../local/photo.js'
 import { cutAtPauses, PEAKS, safeName, wav } from '../local/speech.js'
 import { cleanName } from '../local/uploads.js'
@@ -25,6 +26,17 @@ test('plates are checked', () => {
   assert.equal(textOf(p), 'ភ្នំពេញ\n2A-8268\nPHNOM PENH')
   for (const bad of [null, [null], [{}], [{ bbox: [0, 0, 1, 1] }], [{ bbox: [0, 0, 'a', 9] }], [{ bbox: [0, 0, 9, 9], number: 5 }], [{ bbox: [0, 0, 9, 9], khmer: 'x'.repeat(101) }], [{ bbox: [0, 0, 9, 9], english: '\ud800' }]])
     assert.throws(() => cleanPlates(bad, 100, 50))
+})
+test('the kinds of plates in Cambodia', () => {
+  const kinds = [['ភ្នំពេញ', '2A-8268', 'PHNOM PENH', 'civil'], ['ប.មានជ័យ', '1G-0049', '', 'civil'], ['', '1J-1809', 'SVAY RIENG', 'civil'], ['', '1AG-7479', '', 'civil'], ['កម្ពុជា', 'CD-88', 'CAMBODIA', 'special'],
+    ['នគរបាល', '2-3304', 'POLICE', 'police'], ['ខេមរភូមិន្ទ 02', '2-1934', 'RCAF', 'military'], ['ខ.ម', '0808', '', 'military'], ['', 'ខម0-5482', '', 'military'], ['', '2-9990', 'RCAF', 'military'],
+    ['រដ្ឋ 25', '3-0213', 'STATE', 'state'], ['គជប 05', '3-0012', 'NEC', 'nec'], ['', '690', 'CD 83', 'diplomatic'], ['', 'CD14-741', '', 'diplomatic'], ['', 'CMD01-1', '', 'diplomatic'], ['', '2-001', 'ONU 01', 'un'], ['', 'ONU01-1', '', 'un'],
+    ['', '2876', 'OI', 'international'], ['', 'OI 7485', '', 'international'], ['', '2-849', 'ONG 200', 'ngo'], ['', '4-673', 'NGO 011', 'ngo'], ['ចង្កូតស្តាំ', 'KCH-6608', '', 'right_hand'], ['ភព 1', 'គ1025', '', 'old'], ['រវ', '123', '', 'royal'],
+    ['', '9-4322', '', ''], ['', 'GENIUS', '', ''], ['', '', '', '']]
+  for (const [khmer, number, english, kind] of kinds) { assert.equal(guess({ khmer, number, english }), kind, `${khmer} ${number} ${english}`); assert.ok(!kind || KINDS[kind]) }
+  assert.equal(typeOf({ number: '9-4322', type: 'police' }), 'police')
+  assert.equal(textOfPlate({ khmer: '', number: '690', english: 'CD 83' }), 'CD 83\n690'); assert.equal(textOfPlate({ khmer: 'ភព 1', number: 'គ1025', english: '' }), 'គ1025\nភព 1')
+  assert.equal(cleanPlates([{ bbox: [0, 0, 9, 9], type: 'police' }], 9, 9)[0].type, 'police'); assert.ok(!('type' in cleanPlates([{ bbox: [0, 0, 9, 9], type: 'toString' }], 9, 9)[0]))
 })
 test('a dataset of plates says so', async () => {
   const b = new Builder(new Dataset('me/p', 'image', ['text', 'number', 'khmer', 'english', 'photo'], 'plate'))
