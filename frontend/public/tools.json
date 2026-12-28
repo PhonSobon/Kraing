@@ -22,6 +22,7 @@
       {"href": "/plates", "label": "Photos", "text": "Add photos of plates, one by one or as a ZIP.", "icon": "upload"},
       {"href": "/plates?open=claude", "label": "Run Claude", "text": "Your own Claude Code reads the new photos.", "icon": "recognize"},
       {"href": "/plates?show=auto", "label": "Review plates", "text": "Correct the text and the boxes of the drafts.", "icon": "check-circle"},
+      {"href": "/plates?show=red", "label": "Cannot read", "text": "Plates whose number Claude could not read, in red.", "icon": "alert"},
       {"href": "/plates?show=reviewed", "label": "Reviewed plates", "text": "Look again at the photos that are done.", "icon": "list-checks"},
       {"href": "/plates?open=export", "label": "Export", "text": "Download the plate images and their text.", "icon": "download"},
       {"href": "/plates?open=push", "label": "Push to Hugging Face", "text": "Send the reviewed plates to your dataset.", "icon": "database"}

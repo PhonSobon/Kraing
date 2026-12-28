@@ -36,7 +36,7 @@ const STATE: Record<string, Tool["state"]> = {
   plates: async () => {
     const list = await plates.list(), of = (s: string) => list.filter((p: { status: string }) => p.status === s).length;
     return { text: !list.length ? "No photos yet" : of("auto") ? `${count(of("auto"), "photo")} to review` : count(list.length, "photo"),
-             counts: { "/plates": list.length, "/plates?open=claude": of("todo"), "/plates?show=auto": of("auto"), "/plates?show=reviewed": of("reviewed") } };
+             counts: { "/plates": list.length, "/plates?open=claude": of("todo"), "/plates?show=auto": of("auto"), "/plates?show=red": list.filter((p: any) => p.status === "auto" && p.plates.some((x: any) => !x.number.trim())).length, "/plates?show=reviewed": of("reviewed") } };
   },
   handwriting: async () => {
     const list = await pages.summary(), of = (s: string) => list.filter((p: { status: string }) => p.status === s).length;

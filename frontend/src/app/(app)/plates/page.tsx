@@ -15,8 +15,12 @@ import * as plates from "../../../../../local/plates.js";
 type Status = "todo" | "auto" | "reviewed" | "skipped";
 interface Plate { bbox: number[]; number: string; khmer: string; english: string; uncertain: boolean }
 interface Photo { id: string; name: string; width: number; height: number; status: Status; plates: Plate[]; rev: number }
-const TABS: [Status, string][] = [["auto", "To review"], ["todo", "Not started"], ["reviewed", "Reviewed"], ["skipped", "No plate"]];
+type Tab = Status | "red";
+const TABS: [Tab, string][] = [["auto", "To review"], ["red", "Cannot read"], ["todo", "Not started"], ["reviewed", "Reviewed"], ["skipped", "No plate"]];
 const PER = 24;
+/** Claude found a plate but could not read its number: shown in red until a person has checked it. */
+const isRed = (p: Photo) => p.status === "auto" && p.plates.some(x => !x.number.trim());
+const inTab = (p: Photo, t: Tab) => t === "red" ? isRed(p) : p.status === t;
 const PROVINCES: [string, string][] = [["ភ្នំពេញ", "PHNOM PENH"], ["បន្ទាយមានជ័យ", "BANTEAY MEANCHEY"], ["បាត់ដំបង", "BATTAMBANG"], ["កំពង់ចាម", "KAMPONG CHAM"], ["កំពង់ឆ្នាំង", "KAMPONG CHHNANG"],
   ["កំពង់ស្ពឺ", "KAMPONG SPEU"], ["កំពង់ធំ", "KAMPONG THOM"], ["កំពត", "KAMPOT"], ["កណ្ដាល", "KANDAL"], ["កែប", "KEP"], ["កោះកុង", "KOH KONG"], ["ក្រចេះ", "KRATIE"], ["មណ្ឌលគិរី", "MONDULKIRI"],
   ["ឧត្ដរមានជ័យ", "ODDAR MEANCHEY"], ["ប៉ៃលិន", "PAILIN"], ["ព្រះសីហនុ", "PREAH SIHANOUK"], ["ព្រះវិហារ", "PREAH VIHEAR"], ["ព្រៃវែង", "PREY VENG"], ["ពោធិ៍សាត់", "PURSAT"], ["រតនគិរី", "RATANAKIRI"],
@@ -31,22 +35,22 @@ function Plates() {
   const load = useCallback(() => plates.list().then(l => setAll(l as Photo[]), (e: Error) => notify(e.message, "error")), [notify]);
   useEffect(() => { load(); return onChange((what: string) => { if (what === "plates") load(); }) as () => void; }, [load]);
   if (!all) return null;
-  const of = (s: Status) => all.filter(p => p.status === s), wish = q.get("show") as Status;
+  const of = (t: Tab) => all.filter(p => inTab(p, t)), wish = q.get("show") as Tab;
   const show = TABS.some(([s]) => s === wish) ? wish : TABS.find(([s]) => of(s).length)?.[0] ?? "todo";
-  const go = (to: { id?: string; show?: Status; open?: string }) => router.push("/plates?" + new URLSearchParams(Object.entries({ show, ...to }).filter(([, v]) => v) as [string, string][]), { scroll: false });
+  const go = (to: { id?: string; show?: Tab; open?: string }) => router.push("/plates?" + new URLSearchParams(Object.entries({ show, ...to }).filter(([, v]) => v) as [string, string][]), { scroll: false });
   if (id) return <Editor key={id} id={id} list={of(show)} onOpen={next => go({ id: next })} onSaved={load} />;
   return <Grid all={all} show={show} asked={asked} go={go} reload={load} />;
 }
 
 // ---------- the photos ----------
-function Grid({ all, show, asked, go, reload }: { all: Photo[]; show: Status; asked: string; go: (to: { id?: string; show?: Status; open?: string }) => void; reload: () => void }) {
+function Grid({ all, show, asked, go, reload }: { all: Photo[]; show: Tab; asked: string; go: (to: { id?: string; show?: Tab; open?: string }) => void; reload: () => void }) {
   useCrumbs([["License plates", "/tools/plates"], ["Photos"]]);
   const { notify, askConfirm } = useNotify();
   const [busy, setBusy] = useState(""), [over, setOver] = useState(false), [page, setPage] = useState(1);
   const pick = useRef<HTMLInputElement>(null);
   useEffect(() => setPage(1), [show]);
-  const list = all.filter(p => p.status === show), pages = Math.max(1, Math.ceil(list.length / PER)), at = Math.min(page, pages);
-  const many = (s: Status) => all.filter(p => p.status === s).length, done = all.filter(p => p.status === "reviewed").reduce((n, p) => n + p.plates.length, 0);
+  const list = all.filter(p => inTab(p, show)), pages = Math.max(1, Math.ceil(list.length / PER)), at = Math.min(page, pages);
+  const many = (t: Tab) => all.filter(p => inTab(p, t)).length, done = all.filter(p => p.status === "reviewed").reduce((n, p) => n + p.plates.length, 0);
 
   const add = async (files: File[]) => {
     if (busy || !files.length) return;
@@ -82,14 +86,14 @@ function Grid({ all, show, asked, go, reload }: { all: Photo[]; show: Status; as
       <input ref={pick} id="plateFiles" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/bmp,.zip" onChange={e => { add([...(e.target.files || [])]); e.target.value = ""; }} />
       {!!all.length && <>
         <div className="plate-tabs" role="group" aria-label="Photos to show">
-          {TABS.map(([s, label]) => <button key={s} type="button" className="sec" aria-pressed={s === show} onClick={() => go({ show: s })}>{label} <span className="count">{many(s).toLocaleString("en-US")}</span></button>)}
+          {TABS.map(([s, label]) => <button key={s} type="button" className={`sec${s === "red" && many(s) ? " plate-red" : ""}`} aria-pressed={s === show} onClick={() => go({ show: s })}>{label} <span className="count">{many(s).toLocaleString("en-US")}</span></button>)}
         </div>
-        {!list.length && <p className="muted">{show === "auto" ? many("todo") ? "Nothing to review yet. Click Run Claude, and your Claude Code reads the new photos." : "Everything is reviewed." : "No photos here."}</p>}
+        {!list.length && <p className="muted">{show === "auto" ? many("todo") ? "Nothing to review yet. Click Run Claude, and your Claude Code reads the new photos." : "Everything is reviewed." : show === "red" ? "Claude could read the number of every plate." : "No photos here."}</p>}
         <ul className="plate-grid">
           {list.slice((at - 1) * PER, at * PER).map(p => <li key={p.id}>
-            <button type="button" className="plate-card" onClick={() => go({ id: p.id })}><Thumb id={p.id} /><b>{p.plates.map(x => x.number || x.khmer || "?").join(", ") || p.name}</b>
+            <button type="button" className={`plate-card${isRed(p) ? " plate-red" : ""}`} onClick={() => go({ id: p.id })}><Thumb id={p.id} /><b>{p.plates.map(x => x.number || "?").join(", ") || p.name}</b>
               <small lang={p.plates.length ? "km" : undefined}>{p.plates.map(x => x.khmer).filter(Boolean).join(", ") || "\u00a0"}</small>
-              {p.status !== "reviewed" && p.plates.some(x => x.uncertain) && <span className="plate-check">Check</span>}</button>
+              {isRed(p) ? <span className="plate-check plate-no">Cannot read</span> : p.status !== "reviewed" && p.plates.some(x => x.uncertain) && <span className="plate-check">Check</span>}</button>
             <button type="button" className="icon" aria-label={`Remove ${p.name}`} title="Remove" onClick={() => remove(p)}><Icon name="trash" /></button></li>)}
         </ul>
         {pages > 1 && <Pager page={at} pages={pages} onPage={setPage} />}
@@ -215,8 +219,9 @@ function Editor({ id, list, onOpen, onSaved }: { id: string; list: Photo[]; onOp
         </div></div>
         <div className="plate-side">
           {!photo.plates.length && <p className="muted">{photo.status === "skipped" ? "Marked as: no plate." : "No text yet."} Draw a box around the plate, or click Add a plate.</p>}
-          {photo.plates.map((x, k) => <fieldset key={k} className={k === sel ? "on" : ""} onFocus={() => setSel(k)}>
+          {photo.plates.map((x, k) => <fieldset key={k} className={`${k === sel ? "on" : ""}${photo.status === "auto" && !x.number.trim() ? " plate-red" : ""}`} onFocus={() => setSel(k)}>
             <legend>{photo.plates.length > 1 ? `Plate ${k + 1}` : "Plate"}</legend>
+            {photo.status === "auto" && !x.number.trim() && <p className="plate-say">Cannot read the number. Please write it.</p>}
             <label className="fld"><span>Khmer text</span><input lang="km" list="plateKhmer" maxLength={100} spellCheck={false} autoComplete="off" value={x.khmer} onChange={e => change(k, { khmer: e.target.value })} /></label>
             <label className="fld"><span>Number</span><input className="plate-number" maxLength={100} spellCheck={false} autoComplete="off" value={x.number} onChange={e => change(k, { number: e.target.value.toUpperCase() })} /></label>
             <label className="fld"><span>English text</span><input list="plateEnglish" maxLength={100} spellCheck={false} autoComplete="off" value={x.english} onChange={e => change(k, { english: e.target.value.toUpperCase() })} /></label>

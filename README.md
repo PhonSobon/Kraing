@@ -61,7 +61,7 @@ Claude cannot listen to sound, so in Speech people write the text. More help: [d
 
 1. Open **License plates**, drop photos or a ZIP, and click **Run Claude**.
 2. Under **To review**, open a photo. Correct the text; drag on the photo to draw the box again. **Ctrl+Enter** marks it as reviewed and opens the next one.
-3. The dot or line in a number is always written `-`, for example `2A-8268`. **Check** means that Claude was not sure.
+3. The dot or line in a number is always written `-`, for example `2A-8268`. **Check** (yellow) means that Claude was not sure. **Cannot read** (red) means that you must write the number.
 
 Packages and work files are not there for license plates yet.
 

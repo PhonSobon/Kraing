@@ -84,7 +84,7 @@ const run = {
           if (p.plates.length && one.replace !== true) throw new Problem('This photo has plates already. Send replace: true only if the person asked to read it again.')
           const size = [p.width, p.height], seen = resizedSize(...size)
           const found = plates.cleanPlates(one.plates.map((x) => ({ ...x, bbox: scaleBox(checkBox(x?.box), seen, size) })), ...size)
-          if (found.some((x) => !plates.textOf(x))) throw new Problem('A plate has no text. Leave out plates you cannot read.')
+          for (const x of found) if (!x.number) x.uncertain = true                       // shown in red: a person writes it
           if (!found.length && p.plates.length) throw new Problem('The photo keeps the plates it has: you sent none.')
           return { plates: found, status: found.length ? 'auto' : 'skipped', model: app, reviewed_by: undefined }
         })

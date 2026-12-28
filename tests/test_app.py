@@ -746,6 +746,21 @@ def test_plates(people, chrome, site):
     if os.environ.get("SHOT"):
         g.wait_for_timeout(4000); g.screenshot(path=os.environ["SHOT"] + "-grid.png")
 
+    # a plate Claude cannot read is red
+    blind = ask("open_plates", photo=third[1]["photo"])[1]
+    assert not ask("save_plates", photos=[{"photo": blind["photo"], "rev": blind["rev"], "plates": [{"box": where, "number": "", "khmer": "", "english": ""}]}])[3]
+    expect(g.locator(".plate-card.plate-red")).to_have_count(1)
+    g.locator(".plate-tabs button", has_text="Cannot read").click()
+    expect(g.locator(".plate-grid li")).to_have_count(1)
+    if os.environ.get("SHOT"):
+        g.wait_for_timeout(500); g.screenshot(path=os.environ["SHOT"] + "-red.png")
+    g.locator(".plate-card").click()
+    expect(g.locator(".plate-say")).to_be_visible()
+    expect(g.locator("#plateReviewed")).to_be_disabled()
+    g.get_by_role("button", name="No plate").click()
+    g.locator(".plate-tabs button", has_text="To review").click()
+    expect(g.locator(".plate-grid li")).to_have_count(2)
+
     # a person reviews
     g.locator(".plate-card").first.click()
     expect(g.get_by_label("Number")).to_have_value("2A-8268")

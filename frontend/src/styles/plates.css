@@ -10,6 +10,13 @@
 .plate-thumb { display:block; height:120px; margin-bottom:6px; border-radius:6px; overflow:hidden; background:var(--hover); }
 .plate-thumb img { width:100%; height:100%; object-fit:contain; }
 .plate-check { position:absolute; left:14px; top:14px; padding:2px 8px; border-radius:6px; background:#ffd84d; color:#3a2c00; font-size:var(--fs-xs); font-weight:600; }
+.plate-check.plate-no { background:var(--err); color:#fff; }
+.plate-card.plate-red { border:2px solid var(--err); padding:7px; }
+.plate-card.plate-red > b, .plate-tabs .plate-red, .plate-say { color:var(--err-text); }
+.plate-tabs .plate-red { border-color:var(--err); }
+.plate-side fieldset.plate-red { border:2px solid var(--err); }
+.plate-side fieldset.plate-red .plate-number { border-color:var(--err); }
+.plate-say { margin:0 0 8px; font-weight:600; }
 .plate-grid li > .icon { position:absolute; right:12px; top:12px; background:var(--card); }
 .plate-work { display:grid; grid-template-columns:minmax(0, 1fr) 340px; align-items:start; gap:20px; }
 .plate-photo > div { position:relative; margin:0 auto; overflow:hidden; border-radius:8px; background:var(--hover); cursor:crosshair; touch-action:none; user-select:none; }

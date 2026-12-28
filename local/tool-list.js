@@ -33,7 +33,8 @@ const PLATE_RULES = `Rules for plates:
 - Leave a text empty if the plate does not have it or it is cut off. Never fill in what you cannot see, and never take the province from the number.
 - For a character that is hard to read (B/8, O/0, I/1, dirt, blur), zoom in, write your best guess and set uncertain to true.
 - The box goes around the whole plate with its edge. If the photo shows only a plate, the box is the plate, or the whole photo.
-- One entry for each plate you can read. Send an empty list of plates if there is none. Do not list stickers, signs or shop names.`
+- If you cannot read the number at all, still send the plate with its box, leave number empty and set uncertain to true. Never invent a number. Kraing shows it in red.
+- One entry for each plate. Send an empty list of plates only if the photo shows no plate. Do not list stickers, signs or shop names.`
 
 const page = { type: 'string', description: 'The page, as list_pages and open_page name it' }
 const box = { type: 'array', items: { type: 'number' }, minItems: 4, maxItems: 4, description: '[x1, y1, x2, y2] in the pixels of the photo as it was shown to you' }
