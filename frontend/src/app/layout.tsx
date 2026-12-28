@@ -7,7 +7,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "ក្រាំង", template: "%s | ក្រាំង" },
-  description: "Tools for making Khmer language data: speech and handwriting.",
+  description: "Tools for making Khmer language data: handwriting, speech and license plates.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

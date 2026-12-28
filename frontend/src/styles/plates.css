@@ -1,0 +1,29 @@
+/* License plates: the photos, and one photo with its text */
+.plate-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.plate-tabs [aria-pressed=true] { border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
+.plate-grid { list-style:none; display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:14px; margin:0 0 16px; padding:0; }
+.plate-grid li { position:relative; min-width:0; }
+.plate-card { display:flex; flex-direction:column; align-items:stretch; gap:2px; width:100%; height:auto; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-weight:400; text-align:left; }
+.plate-card:hover { border-color:var(--primary); background:var(--primary-soft); }
+.plate-card :is(b, small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.plate-card small { color:var(--muted); line-height:1.7; }
+.plate-thumb { display:block; height:120px; margin-bottom:6px; border-radius:6px; overflow:hidden; background:var(--hover); }
+.plate-thumb img { width:100%; height:100%; object-fit:contain; }
+.plate-check { position:absolute; left:14px; top:14px; padding:2px 8px; border-radius:6px; background:#ffd84d; color:#3a2c00; font-size:var(--fs-xs); font-weight:600; }
+.plate-grid li > .icon { position:absolute; right:12px; top:12px; background:var(--card); }
+.plate-work { display:grid; grid-template-columns:minmax(0, 1fr) 340px; align-items:start; gap:20px; }
+.plate-photo > div { position:relative; margin:0 auto; overflow:hidden; border-radius:8px; background:var(--hover); cursor:crosshair; touch-action:none; user-select:none; }
+.plate-photo img { display:block; width:100%; height:100%; }
+.plate-box { position:absolute; border:2px solid #ffd84d; box-shadow:0 0 0 1px rgb(0 0 0 / .6); pointer-events:none; }
+.plate-box.on { border-color:#2dd4a7; }
+.plate-box i { position:absolute; left:0; top:0; padding:0 6px; background:#10352b; color:#fff; font-size:13px; font-style:normal; }
+.plate-side fieldset { margin:0 0 14px; padding:10px 14px; border:1px solid var(--border); border-radius:10px; background:var(--card); }
+.plate-side fieldset.on { border-color:var(--primary); }
+.plate-side .fld input { width:100%; font-size:17px; }
+.plate-side .fld { margin-bottom:12px; }
+.plate-side .fld input.plate-number { font-size:24px; font-weight:600; letter-spacing:.04em; height:auto; }
+.plate-row, .plate-done { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.plate-done { margin:16px 0 12px; justify-content:flex-start; }
+@media (max-width:900px) { .plate-work { grid-template-columns:minmax(0, 1fr); } }
+a.btn { display:inline-flex; align-items:center; padding:9px 18px; border-radius:var(--r); background:var(--primary); color:#fff; font-weight:600; text-decoration:none; }
+a.btn:hover { background:var(--primary-d); }

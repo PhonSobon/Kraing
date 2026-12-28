@@ -144,7 +144,7 @@ test('what an app may ask', async () => {
   assert.equal(hello.protocolVersion, '2025-06-18')
   assert.equal((await a.ask('initialize', { protocolVersion: '1999' })).json.result.protocolVersion, '2025-11-25')
   const tools = (await a.ask('tools/list')).json.result.tools.map((t) => t.name)
-  assert.ok(tools.includes('save_draft') && !tools.some((t) => /delete|review|push|export/.test(t)))
+  assert.ok(tools.includes('save_draft') && tools.includes('save_plates') && !tools.some((t) => /delete|review|push|export/.test(t)))
   const closed = (await a.ask('tools/call', { name: 'open_page' })).json.result
   assert.ok(closed.isError && /open Kraing in the browser/.test(closed.content[0].text))
   k.relay.answer = '{"isError":false,"content":[{"type":"text","text":"ខ្មែរ"}]}'
@@ -152,6 +152,9 @@ test('what an app may ask', async () => {
   assert.deepEqual(k.calls.at(-1), ['2', { tool: 'open_page', args: { page: 'a.jpg' }, app: 'Claude Code' }])      // only the person's own browser
   k.relay.answer = '{"isError":true,"content":[]}'
   await a.ask('tools/call', { name: 'save_draft', arguments: {} })
+  k.relay.answer = '{"isError":false,"content":[]}'
+  await a.ask('tools/call', { name: 'save_plates', arguments: { photos: [{}, {}, {}] } })
+  assert.deepEqual(k.sql("SELECT amount FROM activity WHERE action = 'ai.plate'").map((r) => r.amount), [3])
   assert.equal(k.sql("SELECT * FROM activity WHERE action = 'ai.open'").length, 1)
   assert.equal(k.sql("SELECT * FROM activity WHERE action = 'ai.draft'").length, 0)
   assert.equal((await a.ask('tools/call', { name: 'delete_all' })).json.error.code, -32602)

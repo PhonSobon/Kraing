@@ -8,6 +8,7 @@ A website for making Khmer language data: **https://kraing.sobon-phon.me**
 |---|---|
 | **Handwriting** (អក្សរដៃ) | Upload photos, PDF or ZIP. Your own Claude Code finds and reads every line. You correct it, then export it or push it to Hugging Face |
 | **Speech** (សំឡេង) | Upload recordings. Kraing cuts them into clips in the pauses. You listen and write the text, then export or push |
+| **License plates** (ស្លាកលេខ) | Upload photos of Cambodian plates. Your own Claude Code reads the Khmer text, the number and the English text. You check them, then export or push |
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -33,9 +34,9 @@ Good to know:
 ## Start
 
 1. Open the website and sign in with the user name and first password your administrator gave you. Then choose your own password.
-2. Choose **Handwriting** or **Speech** and upload your files.
+2. Choose **Handwriting**, **Speech** or **License plates** and upload your files.
 
-### Let Claude read the handwriting
+### Let Claude read the handwriting and the plates
 
 You need [Claude Code](https://claude.com/claude-code) and a paid Claude plan. Do this once:
 
@@ -48,10 +49,21 @@ Your browser opens. Click **Allow**. Then **keep Kraing open in the browser** an
 
 ```
 Draft the next 5 pages in Kraing
+Read the next 20 license plate photos in Kraing
 ```
 
-Claude can open pages, save drafts and correct typing mistakes in the text of clips. It cannot mark a page as reviewed, delete, export or push.
+The button **Run Claude** writes this for you.
+
+Claude can open pages, save drafts and correct typing mistakes in the text of clips. It cannot mark a page or a plate as reviewed, delete, export or push.
 Claude cannot listen to sound, so in Speech people write the text. More help: [docs/connect.md](docs/connect.md).
+
+### Check license plates
+
+1. Open **License plates**, drop photos or a ZIP, and click **Run Claude**.
+2. Under **To review**, open a photo. Correct the text; drag on the photo to draw the box again. **Ctrl+Enter** marks it as reviewed and opens the next one.
+3. The dot or line in a number is always written `-`, for example `2A-8268`. **Check** means that Claude was not sure.
+
+Packages and work files are not there for license plates yet.
 
 ### Work as annotator and reviewer
 
@@ -71,6 +83,7 @@ If both have the same page of a work file, the version that was changed last sta
 | From | Files |
 |---|---|
 | Handwriting, **Export** | `lines/images/*.png` with `lines/labels.jsonl`, `pages.jsonl`, `paddle_det/Label.txt` |
+| License plates, **Export** | `images/*.jpg` (each plate), `photos/` and `metadata.jsonl` with `text`, `number`, `khmer`, `english` and the box |
 | Speech, **Export** | `<recording>/wavs/*.wav` (16 kHz, mono) and `<recording>/metadata.json` |
 | **Push to Hugging Face** | Adds your finished work to the dataset you name: `data/train-00000.parquet` until it has 250 MB, then `train-00001.parquet`, and so on. Then removes it from Kraing, to free the space |
 

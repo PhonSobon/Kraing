@@ -689,6 +689,116 @@ def test_speech(people):
     a.errors[:] = [e for e in a.errors if "404" not in e]
 
 
+def plate(khmer, number, english, mark=1, size=(640, 400)):
+    im = Image.new("RGB", (900, 700), (60, 60, 60))
+    font = lambda n: ImageFont.truetype(str(ROOT / "hand/fonts/NotoSerifKhmer-400.ttf"), n)
+    p = Image.new("RGB", size, "white")
+    d = ImageDraw.Draw(p)
+    for y, text, n in [(30, khmer, 60), (130, number, 110), (300, english, 50)]:
+        d.text((size[0] / 2, y), text, font=font(n), fill=(30, 40, 120), anchor="ma")
+    im.paste(p, (100, 150))
+    ImageDraw.Draw(im).rectangle((0, 690, mark, 699), fill="red")
+    out = io.BytesIO()
+    im.save(out, "JPEG")
+    return out.getvalue()
+
+
+def test_plates(people, chrome, site):
+    """Photos of plates: add, Claude reads them, a person reviews, export, push, and the same work in another browser."""
+    a = people()
+    g = a.page
+    ask = connect(a)
+    a.go("/plates")
+    g.locator(".speech-drop").wait_for()
+    good = [plate("ភ្នំពេញ", "2A-8268", "PHNOM PENH", 1), plate("កំពត", "1L-8936", "KAMPOT", 2), plate("កែប", "2Q-5038", "KEP", 3)]
+    g.set_input_files("#plateFiles", [payload("1.jpg", good[0]), payload("more.zip", zipped({"a/2.jpg": good[1], "a/3.jpg": good[2], "a/labels.txt": b"x"})), payload("again.jpg", good[0]), payload("x.txt", b"x")])
+    expect(g.locator(".plate-grid li")).to_have_count(3)
+
+    # Claude reads
+    g.get_by_role("button", name="Run Claude").click()
+    box = g.locator("dialog[open]")
+    expect(box).to_contain_text("is connected")
+    g.evaluate("addEventListener('click', (e) => { if (e.target.closest('#plateRun')) e.preventDefault() })")
+    link = urllib.parse.urlparse(g.get_attribute("#plateRun", "href"))
+    assert link.scheme == "claude-cli" and "next 3 license plate photos in Kraing" in urllib.parse.parse_qs(link.query)["q"][0]
+    g.click("#plateRun")
+    expect(box).to_contain_text("0 of 3 photos read")
+    assert ask("list_plates")[1]["counts"]["todo"] == 3
+    r = ask("open_plates", many=2)
+    assert not r[3] and len(r[2]) == 2 and r[1]["name"] == "2.jpg"
+    assert Image.open(io.BytesIO(r[2][0])).size == (900, 700)
+    third = ask("open_plates")                             # not the two that were given just now
+    assert len(third[2]) == 1 and third[1]["name"] == "3.jpg"
+    first = [p for p in ask_all(ask, a) if p["name"] == "1.jpg"][0]
+    where = [100, 150, 740, 550]
+    assert Image.open(io.BytesIO(ask("zoom_plate", photo=first["photo"], box=where)[2][0])).width > 900
+    done = ask("save_plates", photos=[
+        {"photo": first["photo"], "rev": first["rev"], "plates": [{"box": where, "number": "2a·8268", "khmer": "ភ្នំពេញ", "english": "Phnom Penh"}]},
+        {"photo": r[1]["photo"], "rev": r[1]["rev"], "plates": [{"box": where, "number": "1I-8936", "khmer": "កំពត", "english": "KAMPOT", "uncertain": True}]},
+        {"photo": third[1]["photo"], "rev": 99, "plates": []}])[1]
+    assert done["saved"] == 2 and "changed" in done["not_saved"][0]["problem"]
+    expect(box).to_contain_text("2 of 3 photos read")
+    assert not ask("save_plates", photos=[{"photo": third[1]["photo"], "rev": third[1]["rev"], "plates": []}])[3]
+    expect(box).to_contain_text("Done: 3 photos read")
+    g.get_by_role("button", name="Review the drafts").click()
+    expect(g.locator(".plate-grid li")).to_have_count(2)
+    expect(g.locator(".plate-check")).to_have_count(1)
+    if os.environ.get("SHOT"):
+        g.wait_for_timeout(4000); g.screenshot(path=os.environ["SHOT"] + "-grid.png")
+
+    # a person reviews
+    g.locator(".plate-card").first.click()
+    expect(g.get_by_label("Number")).to_have_value("2A-8268")
+    expect(g.get_by_label("English text")).to_have_value("PHNOM PENH")
+    if os.environ.get("SHOT"):
+        g.wait_for_timeout(500); g.screenshot(path=os.environ["SHOT"] + "-edit.png")
+    g.click("#plateReviewed")
+    expect(g.get_by_label("Number")).to_have_value("1I-8936")
+    g.get_by_label("Number").fill("1l-8936")
+    expect(g.locator(".save-state")).to_contain_text("All changes saved")
+    frame = g.locator(".plate-photo > div").bounding_box()
+    k = frame["width"] / 900
+    g.mouse.move(frame["x"] + 100 * k, frame["y"] + 150 * k); g.mouse.down(); g.mouse.move(frame["x"] + 600 * k, frame["y"] + 500 * k, steps=4); g.mouse.up()
+    g.get_by_label("Number").press("Control+Enter")        # the change just now is saved too
+    expect(g.locator(".plate-tabs [aria-pressed=true]")).to_contain_text("To review")
+    g.get_by_role("button", name=re.compile("^No plate")).click()
+    expect(g.locator(".plate-grid li")).to_have_count(1)   # the photo without a plate
+    text, _, _, bad = ask("save_plates", photos=[{"photo": first["photo"], "rev": first["rev"] + 2, "plates": [], "replace": True}])
+    assert bad and "reviewed" in text                      # people's work is safe
+
+    # another browser of the same person
+    expect(g.locator("#syncChip, .sync-chip").first).to_contain_text("Saved online", timeout=20_000)
+    b = Person(chrome, site).sign_in(a.name, OWN)
+    b.go("/plates?show=reviewed")
+    expect(b.page.locator(".plate-grid li")).to_have_count(2, timeout=20_000)
+    expect(b.page.locator(".plate-thumb img")).to_have_count(2, timeout=20_000)
+    assert not b.errors
+    b.context.close()
+
+    a.go("/plates?open=export")
+    z = download(g, lambda: g.locator("dialog[open]").get_by_role("button", name="Export").click())
+    rows = [json.loads(x) for x in z.read("metadata.jsonl").decode().splitlines()]
+    assert [r["number"] for r in rows] == ["2A-8268", "1L-8936"] and rows[0]["text"] == "ភ្នំពេញ\n2A-8268\nPHNOM PENH" and rows[0]["bbox"] == where
+    assert Image.open(io.BytesIO(z.read(rows[0]["file_name"]))).size == (640, 400)
+    assert all(abs(x - y) <= 3 for x, y in zip(rows[1]["bbox"], [100, 150, 600, 500])) and z.read(rows[0]["photo"]) == good[0]
+
+    hub = Hub(a, "basic")
+    a.go("/plates?open=push")
+    g.locator("dialog[open] input[type=password]").fill("hf_" + "a" * 20)
+    g.get_by_label("Repo name").fill("tester/plates")
+    g.locator("dialog[open] button[type=submit]").click()
+    expect(g.locator("dialog[open]")).to_contain_text("Pushed privately: 2 plates", timeout=60_000)
+    assert [x["number"] for x in hub.rows()] == ["2A-8268", "1L-8936"] and b"Cambodian License Plates" in hub.files["README.md"]
+    g.locator("dialog[open] button", has_text="Close").click()
+    expect(g.locator(".plate-tabs button", has_text="Reviewed")).to_contain_text("0")      # the space is free
+    a.errors[:] = [e for e in a.errors if "404" not in e]
+
+
+def ask_all(ask, p):
+    """The photos as Claude sees them, by their code online."""
+    return [ask("open_plates", photo=i)[1] for i in p.page.evaluate("""() => new Promise((ok) => indexedDB.databases().then(([d]) => { const r = indexedDB.open(d.name); r.onsuccess = () => { const q = r.result.transaction('plates').objectStore('plates').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result) } } }))""")]
+
+
 def parcel_rows(site):
     """How many parts of package files are on the server now."""
     rows = 0
@@ -812,7 +922,7 @@ def test_packages(people, site):
 def test_phone(people):
     a = people(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     upload(a, ("1.jpg", photo()))
-    for path in ["/", "/tools", "/tools/handwriting", "/handwriting", "/tools/speech", "/speech", "/connect"]:
+    for path in ["/", "/tools", "/tools/handwriting", "/handwriting", "/tools/speech", "/speech", "/plates", "/connect"]:
         a.go(path); a.page.wait_for_timeout(500)
         assert a.page.evaluate("document.documentElement.scrollWidth") <= 391, path
 

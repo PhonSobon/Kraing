@@ -6,17 +6,19 @@ export const ACTIONS = {
   login: ['Signed in'], 'login.failed': ['Wrong password'], logout: ['Signed out'], 'password.change': ['Changed own password'], 'user.rename': ['Changed own user name'],
   'user.create': ['Added a user'], 'user.update': ['Changed a user'], 'user.delete': ['Deleted a user'],
   'ai.connect': ['Connected an AI app'], 'ai.disconnect': ['Disconnected an AI app'],
-  'ai.open': ['Claude opened a page', 'page'], 'ai.draft': ['Claude drafted a page', 'page'], 'ai.speech': ['Claude corrected clips', 'clip'],
+  'ai.open': ['Claude opened a page', 'page'], 'ai.draft': ['Claude drafted a page', 'page'], 'ai.speech': ['Claude corrected clips', 'clip'], 'ai.plate': ['Claude read license plates', 'photo'],
   'hand.upload': ['Added pages', 'page'], 'hand.save': ['Corrected a page', 'page'], 'hand.review': ['Reviewed a page', 'page'],
   'hand.export': ['Exported lines', 'line'], 'hand.push': ['Pushed lines to Hugging Face', 'line'],
   'speech.upload': ['Added recordings', 'recording'], 'speech.text': ['Wrote the text of clips', 'clip'], 'speech.export': ['Exported clips', 'clip'],
   'speech.push': ['Pushed clips to Hugging Face', 'clip'],
+  'plate.upload': ['Added plate photos', 'photo'], 'plate.save': ['Corrected plates', 'photo'], 'plate.review': ['Reviewed plates', 'photo'],
+  'plate.export': ['Exported plates', 'plate'], 'plate.push': ['Pushed plates to Hugging Face', 'plate'],
   'package.send': ['Sent a package', 'page'], 'package.get': ['Received a package', 'page'], 'package.return': ['Sent a package back', 'page'],
   'package.finish': ['Received the finished package', 'page'], 'package.delete': ['Removed a package'],
   'work.save': ['Saved a work file', 'item'], 'work.open': ['Opened a work file', 'item'],
 }
 /** What a browser may report: the work happens there. */
-export const REPORTED = Object.keys(ACTIONS).filter((a) => /^(hand|speech|work)\./.test(a))
+export const REPORTED = Object.keys(ACTIONS).filter((a) => /^(hand|speech|plate|work)\./.test(a))
 const REPEAT = 10 * 60e3      // the same action within 10 minutes adds to the last line of the log
 const OPEN = ['login', 'login.failed', 'logout']
 
@@ -70,7 +72,7 @@ export async function overview(db, query) {
       username: u.username, name: u.name, role: u.role, active: !!u.active, must_change: !!u.must_change, last_login: u.last_login, last_seen: u.last_seen,
       status: !u.active ? 'deactivated' : online ? 'online' : !u.last_login ? 'never' : u.must_change ? 'default_password' : 'offline',
       last_action: seen[u.username] || null, actions_today: sum(done, 'day'), actions_week: sum(done, 'week'),
-      reviewed_today: sum(mine.filter((r) => r.action === 'hand.review'), 'amount'), failed_today: sum(mine.filter((r) => r.action === 'login.failed'), 'day'),
+      reviewed_today: sum(mine.filter((r) => r.action === 'hand.review' || r.action === 'plate.review'), 'amount'), failed_today: sum(mine.filter((r) => r.action === 'login.failed'), 'day'),
     }
   })
   const active = users.filter((u) => u.active), many = (test) => active.filter(test).length

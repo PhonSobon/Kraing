@@ -6,6 +6,7 @@ import { Builder, card, checkName, Dataset } from '../local/hub.js'
 import { md5, splitOf } from '../local/md5.js'
 import { keyOf } from '../local/password.js'
 import { cleanLines } from '../local/pages.js'
+import { cleanNumber, cleanPlates, textOf } from '../local/plates.js'
 import { resizedSize, scaleBox } from '../local/photo.js'
 import { cutAtPauses, PEAKS, safeName, wav } from '../local/speech.js'
 import { cleanName } from '../local/uploads.js'
@@ -16,6 +17,21 @@ test('lines are checked', () => {
   assert.deepEqual(l, { bbox: [10, 0, 90, 40], text: 'ក ខ', uncertain: false, plain: false, marks: [{ erase: true, r: 3, points: [[1, 2], [100, 5]] }] })
   for (const bad of [null, [{}], [{ bbox: [0, 0, 1, 1] }], [{ bbox: [0, 0, 9] }], [{ bbox: ['a', 0, 9, 9] }], [{ bbox: [0, 0, 9, 9], text: 5 }], [{ bbox: [0, 0, 9, 9], text: '\ud800' }], [{ bbox: [0, 0, 9, 9], marks: [{ erase: 1, r: 1, points: [[1, 1]] }] }]])
     assert.throws(() => cleanLines(bad, 100, 50))
+})
+test('plates are checked', () => {
+  for (const [raw, clean] of [['2a·8268', '2A-8268'], ['2A 8268', '2A 8268'], [' 1ag – 7479 ', '1AG-7479'], ['VIP.8888', 'VIP-8888'], ['-', ''], [undefined, '']]) assert.equal(cleanNumber(raw), clean)
+  const [p] = cleanPlates([{ bbox: [90.6, -5, 10, 400], number: '2a.8268', khmer: ' ភ្នំពេញ\n', english: 'phnom  penh', more: 1 }], 100, 50)
+  assert.deepEqual(p, { bbox: [10, 0, 91, 50], number: '2A-8268', khmer: 'ភ្នំពេញ', english: 'PHNOM PENH', uncertain: false })
+  assert.equal(textOf(p), 'ភ្នំពេញ\n2A-8268\nPHNOM PENH')
+  for (const bad of [null, [null], [{}], [{ bbox: [0, 0, 1, 1] }], [{ bbox: [0, 0, 'a', 9] }], [{ bbox: [0, 0, 9, 9], number: 5 }], [{ bbox: [0, 0, 9, 9], khmer: 'x'.repeat(101) }], [{ bbox: [0, 0, 9, 9], english: '\ud800' }]])
+    assert.throws(() => cleanPlates(bad, 100, 50))
+})
+test('a dataset of plates says so', async () => {
+  const b = new Builder(new Dataset('me/p', 'image', ['text', 'number', 'khmer', 'english', 'photo'], 'plate'))
+  await b.add({ group: 'a', digest: 'b', bytes: new Uint8Array(9), path: 'a.jpg', text: 'ភ្នំពេញ\n2A-1', number: '2A-1', khmer: 'ភ្នំពេញ', english: '', photo: 'a' })
+  const d = await b.finish(), page = card(d)
+  assert.ok(page.includes('Cambodian License Plates') && page.includes('Photos: **1**') && page.includes('| Split | Plates |') && !page.includes('Handwriting'))
+  assert.equal((await rowsOf(d.files[0]))[0].number, '2A-1')
 })
 test('sizes and boxes for Claude', () => {
   assert.deepEqual(resizedSize(1000, 800), [1000, 800])

@@ -11,7 +11,7 @@
 
 ## Rules
 
-- **The server never stores work.** No photo, sound, text, file name or token of a person goes into the database or the logs. A test checks this.
+- **Work goes only into the Store of its person** (`worker/store.js`). No photo, sound, text, file name or token goes into the database or the logs. A test checks this.
 - A new action for the activity log needs a line in `worker/activity.js`. It may hold a number, never content.
 - What Claude may do is in `local/tool-list.js` and `local/tools.js`. It never reviews, deletes, exports or pushes.
 - Everything that comes from a work file, an app or another website is checked before use.

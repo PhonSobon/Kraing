@@ -10,9 +10,10 @@ const PART = 1_500_000, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const RECORDS = {
   page: { store: 'pages', files: 'photos', key: (p) => p.hash, out: ({ sync, rev, added, hash, ...p }) => p, same: (p) => [p.status, p.lines, p.moved ?? null] },
   rec: { store: 'recordings', files: 'audio', key: (r) => r.id, out: ({ sync, rev, added, peaks, ...r }) => r, same: (r) => [r.segments] },
+  plate: { store: 'plates', files: 'platephotos', key: (p) => p.id, out: ({ sync, rev, added, ...p }) => p, same: (p) => [p.status, p.plates] },
   note: { store: 'info', key: (n) => n.key, out: ({ value, updated_at }) => ({ value, updated_at }), same: (n) => [n.value] },
 }
-const STORES = ['pages', 'photos', 'recordings', 'audio', 'info']
+const STORES = ['pages', 'photos', 'recordings', 'audio', 'plates', 'platephotos', 'info']
 const isDirty = (x) => x.rev !== x.sync?.rev
 const time = (v) => Date.parse(v || '') || 0
 const listOf = (s, get, kind) => get(kind === 'note' ? s.info.getAll(IDBKeyRange.bound('note:', 'note:\uffff')) : s[RECORDS[kind].store].getAll())
@@ -60,7 +61,7 @@ function freeId(used, wanted) {
 }
 /** Is the one here better than the one online, if both were changed? */
 function better(kind, here, there) {
-  if (kind === 'page' && (here.status === 'reviewed') !== (there.status === 'reviewed')) return here.status === 'reviewed'
+  if ((kind === 'page' || kind === 'plate') && (here.status === 'reviewed') !== (there.status === 'reviewed')) return here.status === 'reviewed'
   return time(here.updated_at) > time(there.updated_at)
 }
 async function pull(me) {
@@ -85,7 +86,7 @@ async function pull(me) {
           if (data === null) continue
           if ((await get(s.info.get(waits))) >= ver) continue                       // was deleted here just now
           s.info.delete(waits)
-          const x = { ...data, ...(kind === 'page' ? { id: freeId(ids, data.id), hash: key } : kind === 'rec' ? { id: key } : { key }), rev: 1, added: Date.now(), sync: { ver, rev: 1 } }
+          const x = { ...data, ...(kind === 'page' ? { id: freeId(ids, data.id), hash: key } : kind === 'note' ? { key } : { id: key }), rev: 1, added: Date.now(), sync: { ver, rev: 1 } }
           put(s, kind, x); have[kind].set(key, x); note()
         } else if (data === null) {
           if (isDirty(mine)) { put(s, kind, { ...mine, sync: undefined }); continue }        // changed here since then: it is sent again
@@ -96,7 +97,7 @@ async function pull(me) {
           else if (isDirty(mine) && better(kind, mine, data)) put(s, kind, { ...mine, sync: { ver, rev: null } })
           else {
             const { id, hash, added, peaks } = mine
-            put(s, kind, { ...data, ...(kind === 'page' ? { id, hash } : kind === 'rec' ? { id, peaks } : { key }), added, rev: mine.rev + 1, sync: { ver, rev: mine.rev + 1 } }); note()
+            put(s, kind, { ...data, ...(kind === 'page' ? { id, hash } : kind === 'rec' ? { id, peaks } : kind === 'plate' ? { id } : { key }), added, rev: mine.rev + 1, sync: { ver, rev: mine.rev + 1 } }); note()
           }
         }
       }
@@ -105,6 +106,7 @@ async function pull(me) {
     if (touched.has('page')) changed('pages', true)
     for (const t of touched) if (t.startsWith('rec:')) changed(t, true)
     if (touched.has('rec')) changed('speech', true)
+    if (touched.has('plate')) changed('plates', true)
     more = r.more
   }
 }

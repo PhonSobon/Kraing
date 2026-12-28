@@ -53,9 +53,10 @@ const token = async () => { const t = await info.get('hub-token'); if (!t) throw
 
 /** What a push adds to. For a dataset that does not exist yet: an empty one. */
 export class Dataset {
-  constructor(name, kind, columns) { Object.assign(this, { name, kind, columns, found: null, files: {}, last: null, readme: null, held: new Map() }) }
-  static async open(repo, kind, columns) {
-    const d = new Dataset(checkName(repo), kind, columns), accessToken = await token(), target = { type: 'dataset', name: d.name }
+  /** kind: the column with the file, image or audio. sort: what it shows, "plate" for license plates. */
+  constructor(name, kind, columns, sort = kind) { Object.assign(this, { name, kind, columns, sort, found: null, files: {}, last: null, readme: null, held: new Map() }) }
+  static async open(repo, kind, columns, sort = kind) {
+    const d = new Dataset(checkName(repo), kind, columns, sort), accessToken = await token(), target = { type: 'dataset', name: d.name }
     const file = (path) => downloadFile({ repo: target, path, accessToken, revision: d.found.sha })
     try {
       try { d.found = await datasetInfo({ name: d.name, accessToken, additionalFields: ['sha'] }) } catch (e) { if (e?.statusCode !== 404) throw e }
@@ -65,8 +66,8 @@ export class Dataset {
       if (sizes.has('README.md')) d.readme = await (await file('README.md')).text()
       let index = null
       if (sizes.has(INDEX)) { try { index = JSON.parse(await (await file(INDEX)).text()) } catch (e) { if (!(e instanceof SyntaxError)) throw e } }
-      const what = { image: 'handwriting', audio: 'speech' }
-      if (index?.kind && index.kind !== kind) throw new Problem(`${d.name} holds ${what[index.kind] ?? 'other data'}. Write another name for ${what[kind]}.`)
+      const what = { image: 'handwriting', audio: 'speech', plate: 'license plates' }
+      if (index?.kind && index.kind !== sort) throw new Problem(`${d.name} holds ${what[index.kind] ?? 'other data'}. Write another name for ${what[sort]}.`)
       const other = new Problem(`${d.name} already holds other data, with other columns. Nothing was uploaded. Write another name.`)
       const data = [...sizes.keys()].filter((p) => !['README.md', '.gitattributes', INDEX].includes(p))
       if (data.some((p) => !/^data\/(train|validation|test)-[\w-]+\.parquet$/.test(p))) throw other
@@ -95,6 +96,7 @@ export class Dataset {
   has(group, digest) { return !this.held.has(group) ? 'new' : this.held.get(group) === digest ? 'same' : 'changed' }
 }
 
+const UNIT = { image: 'line', audio: 'clip', plate: 'plate' }
 // ---------- the files ----------
 /** Adds rows { group, digest, bytes, path, text, ... } to the end of a dataset. */
 export class Builder {
@@ -140,11 +142,11 @@ export class Builder {
   }
   async finish(unsure = 0) {
     if (this.rows.length) await this.close()
-    const { kind, name } = this.dataset, notes = [], one = kind === 'image' ? 'line' : 'clip'
+    const { kind, name, sort } = this.dataset, notes = [], one = UNIT[sort]
     if (unsure) notes.push(`${unsure} lines still have the yellow Check mark.`)
     if (this.noKhmer) notes.push(`${this.noKhmer} ${one}s have no Khmer letters, for example English or numbers only.`)
-    if (this.repeated) notes.push(`${this.repeated} ${one === 'line' ? 'line images' : 'clips'} appear more than once.`)
-    return { dataset: this.dataset, kind, repo: name, files: this.made, index: this.files, lines: this.lines, bytes: this.made.reduce((a, f) => a + f.blob.size, 0), notes, ...totals(this.files, kind) }
+    if (this.repeated) notes.push(`${this.repeated} ${one === 'line' ? 'line images' : one + 's'} appear more than once.`)
+    return { dataset: this.dataset, kind, sort, repo: name, files: this.made, index: this.files, lines: this.lines, bytes: this.made.reduce((a, f) => a + f.blob.size, 0), notes, ...totals(this.files, kind) }
   }
 }
 /** splits: rows of each part; pages: how many pages or recordings, or null if an older file does not say. */
@@ -161,11 +163,57 @@ function totals(files, kind) {
 // ---------- the README ----------
 const n = (v) => v.toLocaleString('en-US')
 function numbers(d) {
-  const [a, b] = d.kind === 'image' ? ['Pages', 'Lines'] : ['Recordings', 'Clips']
+  const [a, b] = { image: ['Pages', 'Lines'], audio: ['Recordings', 'Clips'], plate: ['Photos', 'Plates'] }[d.sort]
   return `${STATS[0]}\n${d.pages === null ? '' : `${a}: **${n(d.pages)}**\n\n`}| Split | ${b} |\n|---|---:|\n${Object.entries(d.splits).map(([s, v]) => `| \`${s}\` | ${n(v)} |`).join('\n')}\n${STATS[1]}`
 }
+const PLATES = (d, first) => `---
+pretty_name: Cambodian License Plates
+language:
+- km
+- en
+task_categories:
+- image-to-text
+tags:
+- khmer
+- license-plate
+- ocr
+- ${MARK}
+---
+# Cambodian License Plates
+
+Images of single Cambodian license plates with their text, for training and testing plate reading (OCR).
+
+## Contents
+
+${numbers(d)}
+
+To test a model on photos it never saw, split by the column \`photo\`, not by plate.
+
+| Column | Type | Meaning |
+|---|---|---|
+| \`image\` | image | one plate, cut out of a photo |
+| \`text\` | string | everything on the plate, one line for each line |
+| \`number\` | string | the plate number, for example 2A-8268. The dot or line is written - |
+| \`khmer\` | string | the Khmer words, mostly the province |
+| \`english\` | string | the words in Latin letters |
+| \`photo\` | string | code of the photo the plate came from |
+
+## Use
+
+\`\`\`python
+from datasets import load_dataset
+
+ds = load_dataset("${d.repo}")
+print(ds["${first}"][0]["number"])
+\`\`\`
+
+## How it was made
+
+An AI model found the plates and drafted the text. A person checked every photo. Only checked photos are included.
+`
 const HEAD = (d) => {
   const image = d.kind === 'image', first = Object.keys(d.splits)[0]
+  if (d.sort === 'plate') return PLATES(d, first)
   return image ? `---
 pretty_name: Khmer Handwriting Lines
 language:
@@ -287,9 +335,9 @@ export async function push(d, { isPrivate = true, confirmed = false }) {
   if (!d.files.length) return answer            // everything was there already
   try {
     if (!found) await createRepo({ repo: target, accessToken, visibility: isPrivate ? 'private' : 'public' })
-    await commit({ repo: target, accessToken, ...(found && { parentCommit: found.sha }), title: `Add ${d.lines} ${d.kind === 'image' ? 'lines' : 'clips'}`, operations: [
+    await commit({ repo: target, accessToken, ...(found && { parentCommit: found.sha }), title: `Add ${d.lines} ${UNIT[d.sort]}s`, operations: [
       ...d.files.map((f) => ({ operation: 'addOrUpdate', path: f.path, content: f.blob })),
-      { operation: 'addOrUpdate', path: INDEX, content: new Blob([JSON.stringify({ kraing: 1, kind: d.kind, files: d.index })]) },
+      { operation: 'addOrUpdate', path: INDEX, content: new Blob([JSON.stringify({ kraing: 1, kind: d.sort, files: d.index })]) },
       { operation: 'addOrUpdate', path: 'README.md', content: new Blob([card(d, readme)]) }] })
     const there = new Map()
     for await (const f of listFiles({ repo: target, accessToken, recursive: true })) there.set(f.path, f.size)

@@ -29,7 +29,7 @@ export default function Home() {
         <div className="start-say">
           <h1 className="moul" lang="km"><span>ប្រែអក្សរដៃ និងសំឡេងខ្មែរ</span> <span>ទៅជាទិន្នន័យ</span></h1>
           <div>
-            <p>Turn Khmer handwriting and speech into data. Only you see your files.</p>
+            <p>Turn Khmer handwriting, speech and license plates into data. Only you see your files.</p>
             <Link className="start-go" href={me ? "/tools" : "/login"} style={me === undefined ? { visibility: "hidden" } : undefined}>{me ? "Open the tools" : "Sign in"}</Link>
           </div>
         </div>
@@ -42,6 +42,10 @@ export default function Home() {
             <span className="leaf"><span className="leaf-in" aria-hidden="true"><svg viewBox="0 0 336 100" className="book-wave">
               {WAVE.map((h, i) => <rect key={i} x={i * 6 + 1} y={50 - h / 2} width="3" height={h} rx="1.5" />)}</svg></span><span className="leaf-name"><b lang="km">សំឡេង</b> Speech</span></span>
             <span className="leaf"><span className="leaf-in book-text" lang="km" aria-hidden="true">{SAID}</span></span>
+          </Link>
+          <Link className="book-plate" href={to("/tools/plates")} aria-label="License plates">
+            <span className="plate-drawn" aria-hidden="true"><span lang="km">ភ្នំពេញ</span><b>2A-8268</b><small>PHNOM PENH</small></span>
+            <span><b lang="km">ស្លាកលេខ</b> License plates</span>
           </Link>
         </nav>
       </main>

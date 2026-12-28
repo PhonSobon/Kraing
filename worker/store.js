@@ -6,7 +6,7 @@ import { Refused } from './auth.js'
 import { PART } from './parcel.js'
 
 const LARGEST = 700e6, EACH = 2e9, ALL = 4.7e9                 // the free plan has room for 5 GB
-const KINDS = ['page', 'rec', 'note'], KEY = /^[\w./-]{1,120}$/, FILE = /^[0-9a-f]{16,64}$/
+const KINDS = ['page', 'rec', 'plate', 'note'], KEY = /^[\w./-]{1,120}$/, FILE = /^[0-9a-f]{16,64}$/
 const DAY = 86400e3
 
 export class Store {

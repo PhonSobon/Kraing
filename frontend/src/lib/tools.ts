@@ -4,6 +4,7 @@ import LIST from "../../public/tools.json";
 import type { IconName } from "@/components/icon-sprite";
 import * as pages from "../../../local/pages.js";
 import * as packages from "../../../local/packages.js";
+import * as plates from "../../../local/plates.js";
 import * as speech from "../../../local/speech.js";
 import { count } from "./format";
 
@@ -31,6 +32,11 @@ const STATE: Record<string, Tool["state"]> = {
   speech: async () => {
     const list = await speech.list();
     return { text: list.length ? count(list.length, "recording") : "No recordings yet", counts: { "/speech": list.length, "/packages?tool=speech": (await waiting("speech").catch(() => [])).length } };
+  },
+  plates: async () => {
+    const list = await plates.list(), of = (s: string) => list.filter((p: { status: string }) => p.status === s).length;
+    return { text: !list.length ? "No photos yet" : of("auto") ? `${count(of("auto"), "photo")} to review` : count(list.length, "photo"),
+             counts: { "/plates": list.length, "/plates?open=claude": of("todo"), "/plates?show=auto": of("auto"), "/plates?show=reviewed": of("reviewed") } };
   },
   handwriting: async () => {
     const list = await pages.summary(), of = (s: string) => list.filter((p: { status: string }) => p.status === s).length;

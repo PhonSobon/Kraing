@@ -2,13 +2,13 @@
 export class Problem extends Error {
   constructor(message, status = 400) { super(message); this.status = status }
 }
-const STORES = ['pages', 'photos', 'recordings', 'audio', 'info']
+const STORES = ['pages', 'photos', 'recordings', 'audio', 'plates', 'platephotos', 'info']
 let opened = null
 
 export function useAccount(home) {
   opened ??= new Promise((ok, fail) => {
-    const r = indexedDB.open('kraing-' + home, 1)
-    r.onupgradeneeded = () => { for (const s of STORES) r.result.createObjectStore(s, s === 'info' ? undefined : { keyPath: 'id' }) }
+    const r = indexedDB.open('kraing-' + home, 2)          // 2: license plates
+    r.onupgradeneeded = () => { for (const s of STORES) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, s === 'info' ? undefined : { keyPath: 'id' }) }
     r.onsuccess = () => {
       r.result.onversionchange = () => { r.result.close(); opened = null }
       navigator.storage?.persist?.().catch(() => {})       // asks the browser not to clear the work when the disk is full
@@ -57,7 +57,7 @@ export const info = {
 const channel = typeof window !== 'undefined' ? new BroadcastChannel('kraing') : null
 const listeners = new Set()
 channel?.addEventListener('message', (e) => listeners.forEach((f) => f(e.data)))
-/** Something changed: `what` is "pages" or "speech". Also heard in this page when `here` is true. */
+/** Something changed: `what` is "pages", "speech" or "plates". Also heard in this page when `here` is true. */
 export function changed(what, here = false) { channel?.postMessage(what); if (here) listeners.forEach((f) => f(what)); writers.forEach((f) => f()) }
 const writers = new Set()
 /** f() after every change this page of Kraing has made. */

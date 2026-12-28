@@ -15,7 +15,7 @@ export function ConnectSteps() {
   const steps: [string, string, string?][] = [
     ["Open a terminal and run this", `claude mcp add --transport http --scope user kraing ${location.origin}/mcp`, "If it says “already exists”, that is fine. Go on with step 2."],
     ["Run this. Your browser opens: click Allow", "claude mcp login kraing"],
-    ["That is all. From now on, upload pages in Handwriting and click Run Claude", ""],
+    ["That is all. From now on, upload pages in Handwriting or photos in License plates, and click Run Claude", ""],
   ];
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => notify("Copied", "success"), () => notify("Select the text and copy it", "error"));
   return <>

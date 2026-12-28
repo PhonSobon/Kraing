@@ -219,7 +219,7 @@ async function api(request, env, url) {
 // ---------- the person's own Claude Code ----------
 const rpcError = (id, code, message) => json({ jsonrpc: '2.0', id, error: { code, message } })
 // The tools that change or open something: [the action in the log, how much]
-const LOGGED = { open_page: 'ai.open', save_draft: 'ai.draft', correct_clips: 'ai.speech' }
+const LOGGED = { open_page: 'ai.open', save_draft: 'ai.draft', correct_clips: 'ai.speech', save_plates: 'ai.plate' }
 
 async function mcp(request, env, url) {
   const db = env.DB, origin = request.headers.get('origin')
@@ -246,7 +246,7 @@ async function mcp(request, env, url) {
   // Written by the person's own browser. A photo is large, so the text is passed on without reading it.
   const result = await answer.text()
   const done = result.startsWith('{"isError":false') && LOGGED[params.name]
-  if (done) await log(db, request, who.user, done, { detail: who.app, amount: params.name === 'correct_clips' && Array.isArray(args.clips) ? args.clips.length : 1 })
+  if (done) await log(db, request, who.user, done, { detail: who.app, amount: { correct_clips: args.clips, save_plates: args.photos }[params.name]?.length ?? 1 })
   return new Response(`{"jsonrpc":"2.0","id":${JSON.stringify(m.id)},"result":${result}}`, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
 }
 
